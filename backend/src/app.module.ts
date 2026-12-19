@@ -6,6 +6,7 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
+import { AuthModule } from './auth/auth.module';
 import {
   DATABASE_ENTITIES,
   DatabaseSeedService,
@@ -27,6 +28,7 @@ const isDatabaseConfigured = Boolean(process.env.DATABASE_URL);
         limit: 60,
       },
     ]),
+    AuthModule,
     ReportsModule,
     ...(isDatabaseConfigured
       ? [

@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { hashPassword } from '../auth/auth.crypto';
 import {
   EmergencyDocument,
   GeofenceAlert,
@@ -71,9 +72,10 @@ export async function seedDatabase(dataSource: DataSource): Promise<SeedSummary>
         name: 'Rani',
         email: SEED_USER_EMAIL,
         phone: '081234567890',
-        // shortcut: placeholder hash until Tahap 2 Auth module introduces bcrypt/argon2
-        password_hash: 'demo-seed-placeholder-hash',
+        password_hash: await hashPassword('lapora123'),
         role: UserRole.CITIZEN,
+        is_public: true,
+        notify_on_status: true,
         last_known_location: {
           type: 'Point',
           coordinates: [110.3695, -7.7956],
@@ -81,6 +83,9 @@ export async function seedDatabase(dataSource: DataSource): Promise<SeedSummary>
       }),
     );
     userCreated = true;
+  } else if (!demoUser.password_hash.startsWith('scrypt$')) {
+    demoUser.password_hash = await hashPassword('lapora123');
+    demoUser = await userRepo.save(demoUser);
   }
 
   let hazardZonesInserted = 0;
