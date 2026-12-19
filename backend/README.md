@@ -70,8 +70,8 @@ npm run start:dev
 
 ### Tahap 4 — Filter Pencarian & Real-Time Event *(Mendukung P11: RxJS & Real-Time)*
 **Branch:** `feat/be-realtime-gateway`
-- [ ] Lengkapi filter query `GET /api/reports` (`search` via `ILIKE`, `category`, `status`, `windowDays`) untuk melayani pipeline RxJS debounce dari mobile.
-- [ ] Tambahkan WebSocket Gateway (`@nestjs/websockets` / Socket.IO) atau SSE yang memancarkan event `report.created` dan `report.status_updated` secara *real-time*.
+- [x] Lengkapi filter query `GET /api/reports` (`search` via `ILIKE`, `category`/`categories`, `status`/`statuses`, `severity`, `windowDays`) untuk melayani pipeline RxJS debounce dari mobile.
+- [x] Tambahkan Server-Sent Events stream (`GET /api/reports/stream` berbasis RxJS `Subject` dengan isolasi privasi) yang memancarkan event `report.created` dan `report.status_updated` secara *real-time*.
 
 ### Tahap 5 — Audit Keamanan, Error Handling & Automated Testing *(Mendukung P13 & P14)*
 **Branch:** `test/be-unit-and-e2e`

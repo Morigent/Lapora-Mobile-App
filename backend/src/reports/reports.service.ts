@@ -23,6 +23,7 @@ import {
 import { CreateReportDto } from './dto/create-report.dto';
 import { FilterReportsDto } from './dto/filter-reports.dto';
 import { UpdateReportStatusDto } from './dto/update-report-status.dto';
+import { ReportsEventsService } from './reports-events.service';
 
 const MAX_PHOTO_BYTES = 8 * 1024 * 1024;
 const ALLOWED_EXTS = new Set(['.jpg', '.jpeg', '.png', '.webp']);
@@ -31,6 +32,7 @@ const ALLOWED_EXTS = new Set(['.jpg', '.jpeg', '.png', '.webp']);
 export class ReportsService {
   constructor(
     @Optional() @Inject(DataSource) private readonly dataSource?: DataSource,
+    @Optional() private readonly events?: ReportsEventsService,
   ) {}
 
   private requireDataSource(): DataSource {
@@ -158,6 +160,8 @@ export class ReportsService {
       }),
     );
 
+    this.events?.emitCreated(saved);
+
     return {
       idempotency_status: 'CREATED_NEW' as const,
       report: saved,
@@ -177,13 +181,21 @@ export class ReportsService {
       qb.where('report.is_public = true');
     }
 
-    if (filterDto.status) {
+    if (filterDto.statuses?.length) {
+      qb.andWhere('report.status IN (:...statuses)', {
+        statuses: filterDto.statuses,
+      });
+    } else if (filterDto.status) {
       qb.andWhere('report.status = :status', { status: filterDto.status });
     } else {
       qb.andWhere('report.status != :draft', { draft: ReportStatus.DRAFT });
     }
 
-    if (filterDto.category) {
+    if (filterDto.categories?.length) {
+      qb.andWhere('report.category IN (:...categories)', {
+        categories: filterDto.categories,
+      });
+    } else if (filterDto.category) {
       qb.andWhere('report.category = :category', {
         category: filterDto.category,
       });
@@ -279,6 +291,8 @@ export class ReportsService {
         resolution_image_url: dto.resolution_image_url?.trim() || null,
       }),
     );
+
+    this.events?.emitStatusUpdated(updated, log);
 
     return { report: updated, status_log: log };
   }

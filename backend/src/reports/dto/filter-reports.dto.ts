@@ -1,6 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
-import { IsEnum, IsNumber, IsOptional, IsString } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import { IsArray, IsEnum, IsNumber, IsOptional, IsString } from 'class-validator';
 import {
   ReportCategory,
   ReportStatus,
@@ -26,6 +26,26 @@ export class FilterReportsDto {
   category?: ReportCategory;
 
   @ApiPropertyOptional({
+    description: 'Filter multi-kategori dipisah koma (misal: pothole,drainage)',
+    enum: ReportCategory,
+    isArray: true,
+  })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string'
+      ? value
+          .split(',')
+          .map((v) => v.trim())
+          .filter(Boolean)
+      : Array.isArray(value)
+        ? value
+        : undefined,
+  )
+  @IsArray()
+  @IsEnum(ReportCategory, { each: true })
+  categories?: ReportCategory[];
+
+  @ApiPropertyOptional({
     description: 'Filter berdasarkan tingkat keparahan',
     enum: SeverityLevel,
   })
@@ -40,6 +60,26 @@ export class FilterReportsDto {
   @IsOptional()
   @IsEnum(ReportStatus)
   status?: ReportStatus;
+
+  @ApiPropertyOptional({
+    description: 'Filter multi-status dipisah koma (misal: submitted,under_review)',
+    enum: ReportStatus,
+    isArray: true,
+  })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string'
+      ? value
+          .split(',')
+          .map((v) => v.trim())
+          .filter(Boolean)
+      : Array.isArray(value)
+        ? value
+        : undefined,
+  )
+  @IsArray()
+  @IsEnum(ReportStatus, { each: true })
+  statuses?: ReportStatus[];
 
   @ApiPropertyOptional({
     description: 'Koordinat lintang (Latitude) pusat area pada Peta Interaktif',
