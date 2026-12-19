@@ -63,7 +63,19 @@ export default function DetailsScreen() {
     const descriptionError = validateDescription(description);
     setErrors({ category: categoryError, description: descriptionError });
     if (categoryError || descriptionError || !categoryId) return;
-    router.push('/report/uploading');
+    const title = titleForCategory(categoryId, address);
+    router.push({
+      pathname: '/report/uploading',
+      params: {
+        categoryId,
+        description: description.trim(),
+        hazardLevel,
+        isPublic: String(isPublic),
+        notifyOnStatus: String(notifyOnStatus),
+        address: address ?? '',
+        title,
+      },
+    });
   };
 
   const cancel = async () => {
@@ -164,29 +176,7 @@ export default function DetailsScreen() {
           </AppText>
         </View>
 
-        <AppButton
-          label="Kirim Laporan"
-          iconRight="arrow"
-          onPress={() => {
-            if (!categoryId) {
-              submit();
-              return;
-            }
-            const title = titleForCategory(categoryId, address);
-            router.push({
-              pathname: '/report/uploading',
-              params: {
-                categoryId,
-                description: description.trim(),
-                hazardLevel,
-                isPublic: String(isPublic),
-                notifyOnStatus: String(notifyOnStatus),
-                address: address ?? '',
-                title,
-              },
-            });
-          }}
-        />
+        <AppButton label="Kirim Laporan" iconRight="arrow" onPress={submit} />
         <AppText variant="meta" color="ink3" align="center">
           Lokasi & waktu sudah dikonfirmasi.
         </AppText>
