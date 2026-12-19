@@ -83,6 +83,14 @@ export class CreateReportDto {
   @IsNumber()
   gps_accuracy_meters?: number;
 
+  @ApiPropertyOptional({
+    description: 'Alamat hasil reverse-geocoding lokasi laporan',
+    example: 'Jl. Kaliurang, Sleman',
+  })
+  @IsOptional()
+  @IsString()
+  address_text?: string;
+
   @ApiProperty({
     description:
       'Waktu pengambilan foto dalam format ISO8601 untuk validasi watermark kamera',

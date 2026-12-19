@@ -60,11 +60,11 @@ npm run start:dev
 
 ### Tahap 3 — Service Laporan, Upload Foto Bukti & Query Spasial *(Mendukung P9 LBS & P10 Offline Sync)*
 **Branch:** `feat/be-reports-service`
-- [ ] Ganti data mock di controller dengan `ReportsService` dan `HazardZonesService` berbasis TypeORM.
-- [ ] **Idempotency (`POST /api/reports`):** Cek `client_uuid` agar retry dari draf offline tidak membuat laporan ganda.
-- [ ] **Penyimpanan Media:** Simpan berkas `watermarked_image` ke storage (lokal statis / bucket cloud) dan catat URL serta hash SHA-256.
-- [ ] **Query Spasial Radius (`GET /api/reports` & `GET /api/hazard-zones`):** Gunakan PostGIS `ST_DWithin` dengan aturan privasi (`is_public = true OR reporter_id = currentUserId`).
-- [ ] Tambahkan endpoint detail & riwayat status:
+- [x] Ganti data mock di controller dengan `ReportsService` dan `HazardZonesService` berbasis TypeORM.
+- [x] **Idempotency (`POST /api/reports`):** Cek `client_uuid` agar retry dari draf offline tidak membuat laporan ganda.
+- [x] **Penyimpanan Media:** Unggah berkas `watermarked_image` ke **Supabase Storage** (`report-media`, otomatis aktif saat `SUPABASE_URL` & `SUPABASE_SERVICE_ROLE_KEY` diisi, dengan fallback folder lokal `/uploads`), validasi MIME `image/*`, batas 8 MB, dan catat hash SHA-256.
+- [x] **Query Spasial Radius (`GET /api/reports` & `GET /api/hazard-zones`):** Gunakan PostGIS `ST_DWithin` dengan aturan privasi (`is_public = true OR reporter_id = currentUserId`).
+- [x] Tambahkan endpoint detail & riwayat status:
   - `GET /api/reports/:id` (detail + `status_logs`)
   - `PATCH /api/reports/:id/status` (ubah status & catat ke `report_status_logs`)
 
