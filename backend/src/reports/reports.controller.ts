@@ -5,12 +5,14 @@ import {
   Get,
   HttpCode,
   HttpStatus,
+  MessageEvent,
   Param,
   ParseUUIDPipe,
   Patch,
   Post,
   Query,
   Req,
+  Sse,
   UploadedFile,
   UseGuards,
   UseInterceptors,
@@ -26,6 +28,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import type { Express } from 'express';
+import { Observable } from 'rxjs';
 import {
   type AuthenticatedRequest,
   JwtAuthGuard,
@@ -35,12 +38,16 @@ import {
 import { CreateReportDto } from './dto/create-report.dto';
 import { FilterReportsDto } from './dto/filter-reports.dto';
 import { UpdateReportStatusDto } from './dto/update-report-status.dto';
+import { ReportsEventsService } from './reports-events.service';
 import { ReportsService } from './reports.service';
 
 @ApiTags('1. Reports, Interactive Map & RxJS Filter')
 @Controller('api/reports')
 export class ReportsController {
-  constructor(private readonly reportsService: ReportsService) {}
+  constructor(
+    private readonly reportsService: ReportsService,
+    private readonly reportsEvents: ReportsEventsService,
+  ) {}
 
   @Post()
   @UseGuards(JwtAuthGuard)
@@ -125,6 +132,20 @@ export class ReportsController {
       total: reports.length,
       data: reports,
     };
+  }
+
+  @Sse('stream')
+  @UseGuards(OptionalJwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Stream real-time Server-Sent Events (report.created & report.status_updated)',
+    description:
+      'Memancarkan pembaruan laporan baru dan perubahan status secara real-time. Laporan privat hanya dikirim ke pemiliknya.',
+  })
+  streamReports(
+    @Req() req: OptionalAuthenticatedRequest,
+  ): Observable<MessageEvent> {
+    return this.reportsEvents.streamFor(req.user?.id);
   }
 
   @Get(':id')

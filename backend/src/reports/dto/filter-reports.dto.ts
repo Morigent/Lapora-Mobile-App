@@ -1,6 +1,14 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
-import { IsEnum, IsNumber, IsOptional, IsString } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import {
+  IsArray,
+  IsEnum,
+  IsNumber,
+  IsOptional,
+  IsString,
+  Max,
+  Min,
+} from 'class-validator';
 import {
   ReportCategory,
   ReportStatus,
@@ -26,6 +34,26 @@ export class FilterReportsDto {
   category?: ReportCategory;
 
   @ApiPropertyOptional({
+    description: 'Filter multi-kategori dipisah koma (misal: pothole,drainage)',
+    enum: ReportCategory,
+    isArray: true,
+  })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string'
+      ? value
+          .split(',')
+          .map((v) => v.trim())
+          .filter(Boolean)
+      : Array.isArray(value)
+        ? value
+        : undefined,
+  )
+  @IsArray()
+  @IsEnum(ReportCategory, { each: true })
+  categories?: ReportCategory[];
+
+  @ApiPropertyOptional({
     description: 'Filter berdasarkan tingkat keparahan',
     enum: SeverityLevel,
   })
@@ -42,12 +70,34 @@ export class FilterReportsDto {
   status?: ReportStatus;
 
   @ApiPropertyOptional({
+    description: 'Filter multi-status dipisah koma (misal: submitted,under_review)',
+    enum: ReportStatus,
+    isArray: true,
+  })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string'
+      ? value
+          .split(',')
+          .map((v) => v.trim())
+          .filter(Boolean)
+      : Array.isArray(value)
+        ? value
+        : undefined,
+  )
+  @IsArray()
+  @IsEnum(ReportStatus, { each: true })
+  statuses?: ReportStatus[];
+
+  @ApiPropertyOptional({
     description: 'Koordinat lintang (Latitude) pusat area pada Peta Interaktif',
     example: -7.978645,
   })
   @IsOptional()
   @Type(() => Number)
   @IsNumber()
+  @Min(-90)
+  @Max(90)
   lat?: number;
 
   @ApiPropertyOptional({
@@ -57,6 +107,8 @@ export class FilterReportsDto {
   @IsOptional()
   @Type(() => Number)
   @IsNumber()
+  @Min(-180)
+  @Max(180)
   lng?: number;
 
   @ApiPropertyOptional({
@@ -68,6 +120,8 @@ export class FilterReportsDto {
   @IsOptional()
   @Type(() => Number)
   @IsNumber()
+  @Min(50)
+  @Max(100_000)
   radius_meters?: number = 5000;
 
   @ApiPropertyOptional({
@@ -77,6 +131,8 @@ export class FilterReportsDto {
   @IsOptional()
   @Type(() => Number)
   @IsNumber()
+  @Min(1)
+  @Max(365)
   windowDays?: number;
 }
 

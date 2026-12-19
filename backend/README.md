@@ -70,14 +70,14 @@ npm run start:dev
 
 ### Tahap 4 — Filter Pencarian & Real-Time Event *(Mendukung P11: RxJS & Real-Time)*
 **Branch:** `feat/be-realtime-gateway`
-- [ ] Lengkapi filter query `GET /api/reports` (`search` via `ILIKE`, `category`, `status`, `windowDays`) untuk melayani pipeline RxJS debounce dari mobile.
-- [ ] Tambahkan WebSocket Gateway (`@nestjs/websockets` / Socket.IO) atau SSE yang memancarkan event `report.created` dan `report.status_updated` secara *real-time*.
+- [x] Lengkapi filter query `GET /api/reports` (`search` via `ILIKE`, `category`/`categories`, `status`/`statuses`, `severity`, `windowDays`) untuk melayani pipeline RxJS debounce dari mobile.
+- [x] Tambahkan Server-Sent Events stream (`GET /api/reports/stream` berbasis RxJS `Subject` dengan isolasi privasi) yang memancarkan event `report.created` dan `report.status_updated` secara *real-time*.
 
 ### Tahap 5 — Audit Keamanan, Error Handling & Automated Testing *(Mendukung P13 & P14)*
 **Branch:** `test/be-unit-and-e2e`
-- [ ] Validasi batas koordinat (`-90..90`, `-180..180`), ukuran maksimum foto (`8 MB`), rate limiting, dan isolasi laporan privat.
-- [ ] Tulis unit test untuk `AuthService` dan `ReportsService` (idempotency & filter privasi).
-- [ ] Lengkapi e2e test di `test/app.e2e-spec.ts` (`register → login → create report → get reports`).
+- [x] Validasi batas koordinat (`-90..90`, `-180..180`), radius (`50..100000 m`), deskripsi (`20..1000` karakter), ukuran maksimum foto (`8 MB`), rate limiting, dan isolasi laporan privat.
+- [x] Unit test untuk `AuthService`, `ReportsService`, `ReportsEventsService`, dan `seedDatabase` (idempotency & filter privasi).
+- [x] HTTP e2e test di `test/app.e2e-spec.ts` (`register → login → /me → validasi koordinat → create private report → isolasi privasi → update status`).
 
 ### Tahap 6 — Deployment Publik & Integrasi Final ke Mobile APK *(Mendukung P14 EAS Build & P15 Demo)*
 **Branch:** `chore/be-deployment`
