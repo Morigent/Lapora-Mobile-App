@@ -7,14 +7,11 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import {
-  EmergencyDocument,
-  GeofenceAlert,
-  HazardZone,
-  Report,
-  ReportStatusLog,
-  ReportUpvote,
-  User,
-} from './entities';
+  DATABASE_ENTITIES,
+  DatabaseSeedService,
+  ensurePostgisExtension,
+  resolvePgSsl,
+} from './database/seed';
 import { ReportsModule } from './reports/reports.module';
 
 const isDatabaseConfigured = Boolean(process.env.DATABASE_URL);
@@ -36,22 +33,19 @@ const isDatabaseConfigured = Boolean(process.env.DATABASE_URL);
           TypeOrmModule.forRootAsync({
             imports: [ConfigModule],
             inject: [ConfigService],
-            useFactory: (configService: ConfigService) => ({
-              type: 'postgres',
-              url: configService.get<string>('DATABASE_URL'),
-              entities: [
-                User,
-                Report,
-                ReportUpvote,
-                ReportStatusLog,
-                HazardZone,
-                GeofenceAlert,
-                EmergencyDocument,
-              ],
-              autoLoadEntities: true,
-              synchronize:
-                configService.get<string>('NODE_ENV') !== 'production',
-            }),
+            useFactory: async (configService: ConfigService) => {
+              const url = configService.getOrThrow<string>('DATABASE_URL');
+              await ensurePostgisExtension(url);
+              return {
+                type: 'postgres' as const,
+                url,
+                ssl: resolvePgSsl(url),
+                entities: DATABASE_ENTITIES,
+                autoLoadEntities: true,
+                synchronize:
+                  configService.get<string>('NODE_ENV') !== 'production',
+              };
+            },
           }),
         ]
       : []),
@@ -59,6 +53,7 @@ const isDatabaseConfigured = Boolean(process.env.DATABASE_URL);
   controllers: [AppController],
   providers: [
     AppService,
+    ...(isDatabaseConfigured ? [DatabaseSeedService] : []),
     {
       provide: APP_GUARD,
       useClass: ThrottlerGuard,

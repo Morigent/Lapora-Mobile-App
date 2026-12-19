@@ -32,8 +32,8 @@ export class HazardZonesController {
         {
           id: '1c9c4882-628d-4ba6-8c4d-b0f9c2d1b5a2',
           name: 'Zona Merah Bencana Longsor Payung - Pujon',
-          hazard_type: ReportCategory.LANDSLIDE,
-          severity: SeverityLevel.CRITICAL,
+          hazard_type: ReportCategory.SIDEWALK,
+          severity: SeverityLevel.HIGH,
           center_point: {
             type: 'Point',
             coordinates: [112.4921, -7.8643],
@@ -53,7 +53,7 @@ export class HazardZonesController {
         {
           id: '2a1b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6d',
           name: 'Zona Siaga Banjir Luapan DAS Brantas Muharto & Jodipan',
-          hazard_type: ReportCategory.FLOOD,
+          hazard_type: ReportCategory.DRAINAGE,
           severity: SeverityLevel.HIGH,
           center_point: {
             type: 'Point',
@@ -74,7 +74,7 @@ export class HazardZonesController {
         {
           id: '3b2c1a0f-9e8d-7c6b-5a4f-3e2d1c0b9a8f',
           name: 'Zona Rawan Cuaca Ekstrem Jalur Hijau Ijen - Semeru',
-          hazard_type: ReportCategory.FALLEN_TREE,
+          hazard_type: ReportCategory.PUBLIC_FACILITY,
           severity: SeverityLevel.MEDIUM,
           center_point: {
             type: 'Point',
@@ -146,7 +146,7 @@ export class HazardZonesController {
         {
           id: '551e8400-e29b-41d4-a716-446655440011',
           title: 'SOP Evakuasi Darurat Banjir & Siaga Bencana DAS Brantas Malang',
-          category: ReportCategory.FLOOD,
+          category: ReportCategory.DRAINAGE,
           file_url:
             'https://storage.civicpulse.id/vault/sop-evakuasi-banjir-malang-v1.2.pdf',
           file_size_bytes: 2458900,
@@ -160,7 +160,7 @@ export class HazardZonesController {
           id: '662e8400-e29b-41d4-a716-446655440022',
           title:
             'Buku Panduan Titik Kumpul & Jalur Evakuasi Gempa Bumi Malang Raya',
-          category: ReportCategory.EARTHQUAKE,
+          category: ReportCategory.PUBLIC_FACILITY,
           file_url:
             'https://storage.civicpulse.id/vault/panduan-gempa-bumi-malang-v2.0.pdf',
           file_size_bytes: 3891200,
@@ -174,7 +174,7 @@ export class HazardZonesController {
           id: '773e8400-e29b-41d4-a716-446655440033',
           title:
             'Protokol Mitigasi Pohon Tumbang & Cuaca Ekstrem Jalur Hijau Kota',
-          category: ReportCategory.FALLEN_TREE,
+          category: ReportCategory.STREETLIGHT,
           file_url:
             'https://storage.civicpulse.id/vault/protokol-cuaca-ekstrem-v1.0.pdf',
           file_size_bytes: 1540300,
