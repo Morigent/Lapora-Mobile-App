@@ -5,29 +5,26 @@ export enum UserRole {
 }
 
 export enum ReportCategory {
-  ROAD_DAMAGE = 'ROAD_DAMAGE',
-  BRIDGE_DAMAGE = 'BRIDGE_DAMAGE',
-  DRAINAGE_BLOCKED = 'DRAINAGE_BLOCKED',
-  FALLEN_TREE = 'FALLEN_TREE',
-  FLOOD = 'FLOOD',
-  LANDSLIDE = 'LANDSLIDE',
-  FIRE = 'FIRE',
-  EARTHQUAKE = 'EARTHQUAKE',
+  POTHOLE = 'pothole',
+  STREETLIGHT = 'streetlight',
+  SIDEWALK = 'sidewalk',
+  DRAINAGE = 'drainage',
+  PUBLIC_FACILITY = 'public_facility',
 }
 
 export enum SeverityLevel {
-  LOW = 'LOW',
-  MEDIUM = 'MEDIUM',
-  HIGH = 'HIGH',
-  CRITICAL = 'CRITICAL',
+  LOW = 'low',
+  MEDIUM = 'medium',
+  HIGH = 'high',
 }
 
 export enum ReportStatus {
-  PENDING = 'PENDING',
-  VERIFIED = 'VERIFIED',
-  IN_PROGRESS = 'IN_PROGRESS',
-  RESOLVED = 'RESOLVED',
-  REJECTED = 'REJECTED',
+  DRAFT = 'draft',
+  SUBMITTED = 'submitted',
+  UNDER_REVIEW = 'under_review',
+  IN_PROGRESS = 'in_progress',
+  RESOLVED = 'resolved',
+  REJECTED = 'rejected',
 }
 
 export enum GeofenceEventType {

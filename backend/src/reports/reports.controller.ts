@@ -56,9 +56,9 @@ export class ReportsController {
           title: 'Jalan Ambles dan Retak Parah di Jl. Ijen Malang',
           description:
             'Aspal jalan retak sedalam 30 cm setelah hujan lebat, membahayakan pengendara roda dua.',
-          category: 'ROAD_DAMAGE',
-          severity: 'HIGH',
-          status: 'PENDING',
+          category: 'pothole',
+          severity: 'high',
+          status: 'submitted',
           location: {
             type: 'Point',
             coordinates: [112.631784, -7.978645],
@@ -73,6 +73,8 @@ export class ReportsController {
             'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
           captured_at: '2026-11-17T07:15:00.000Z',
           synced_from_vault: true,
+          is_public: true,
+          notify_on_status: true,
           upvote_count: 0,
           created_at: '2026-11-17T07:20:00.000Z',
           idempotency_status: 'CREATED_NEW',
@@ -95,7 +97,7 @@ export class ReportsController {
         description: dto.description,
         category: dto.category,
         severity: dto.severity,
-        status: ReportStatus.PENDING,
+        status: ReportStatus.SUBMITTED,
         location: {
           type: 'Point',
           coordinates: [Number(dto.longitude), Number(dto.latitude)],
@@ -110,6 +112,8 @@ export class ReportsController {
           'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
         captured_at: dto.captured_at,
         synced_from_vault: Boolean(dto.synced_from_vault),
+        is_public: dto.is_public ?? true,
+        notify_on_status: dto.notify_on_status ?? true,
         upvote_count: 0,
         created_at: new Date().toISOString(),
         idempotency_status: 'PROCESSED_SUCCESSFULLY',
@@ -137,9 +141,9 @@ export class ReportsController {
         title: 'Jalan Berlubang Dalam dan Ambles di Jl. Soekarno Hatta',
         description:
           'Lubang jalan berdiameter 1 meter dengan kedalaman 20 cm tepat di depan ruko Suhat, membahayakan pengendara motor saat malam.',
-        category: ReportCategory.ROAD_DAMAGE,
+        category: ReportCategory.POTHOLE,
         severity: SeverityLevel.HIGH,
-        status: ReportStatus.VERIFIED,
+        status: ReportStatus.UNDER_REVIEW,
         location: {
           type: 'Point',
           coordinates: [112.6189, -7.9421],
@@ -164,8 +168,8 @@ export class ReportsController {
         title: 'Banjir Luapan Drainase Tersekat Sampah di Jl. Galunggung',
         description:
           'Saluran gorong-gorong tersumbat sampah ranting kayu, air meluap setinggi betis orang dewasa menutupi kedua lajur jalan.',
-        category: ReportCategory.FLOOD,
-        severity: SeverityLevel.CRITICAL,
+        category: ReportCategory.DRAINAGE,
+        severity: SeverityLevel.HIGH,
         status: ReportStatus.IN_PROGRESS,
         location: {
           type: 'Point',
@@ -191,8 +195,8 @@ export class ReportsController {
         title: 'Pohon Trembesi Tumbang Menimpa Tiang Listrik di Jl. Bandung',
         description:
           'Pohon peneduh tua tumbang setelah angin kencang, kabel PLN terputus dan memicu percikan api. Akses jalan ditutup sementara.',
-        category: ReportCategory.FALLEN_TREE,
-        severity: SeverityLevel.CRITICAL,
+        category: ReportCategory.PUBLIC_FACILITY,
+        severity: SeverityLevel.HIGH,
         status: ReportStatus.IN_PROGRESS,
         location: {
           type: 'Point',
@@ -218,9 +222,9 @@ export class ReportsController {
         title: 'Retakan Tanah Tebing DAS Kali Brantas di Muharto',
         description:
           'Tanggul tebing sungai mengalami pergeseran tanah sepanjang 15 meter, mengancam 3 rumah warga di tepi bantaran.',
-        category: ReportCategory.LANDSLIDE,
+        category: ReportCategory.SIDEWALK,
         severity: SeverityLevel.HIGH,
-        status: ReportStatus.PENDING,
+        status: ReportStatus.SUBMITTED,
         location: {
           type: 'Point',
           coordinates: [112.6452, -7.9945],

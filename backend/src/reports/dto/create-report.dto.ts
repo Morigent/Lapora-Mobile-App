@@ -39,16 +39,16 @@ export class CreateReportDto {
   description: string;
 
   @ApiProperty({
-    description: 'Kategori laporan infrastruktur atau bencana alam',
+    description: 'Kategori laporan infrastruktur publik',
     enum: ReportCategory,
-    example: ReportCategory.ROAD_DAMAGE,
+    example: ReportCategory.POTHOLE,
   })
   @IsEnum(ReportCategory)
   @IsNotEmpty()
   category: ReportCategory;
 
   @ApiProperty({
-    description: 'Tingkat keparahan dampak (LOW, MEDIUM, HIGH, CRITICAL)',
+    description: 'Tingkat keparahan dampak (low, medium, high)',
     enum: SeverityLevel,
     example: SeverityLevel.HIGH,
   })
@@ -102,6 +102,30 @@ export class CreateReportDto {
   @Transform(({ value }) => value === 'true' || value === true || value === 1 || value === '1')
   @IsBoolean()
   synced_from_vault?: boolean;
+
+  @ApiPropertyOptional({
+    description: 'Menentukan apakah laporan tampil di peta publik',
+    example: true,
+    default: true,
+  })
+  @IsOptional()
+  @Transform(({ value }) =>
+    value === undefined ? undefined : value === 'true' || value === true || value === 1 || value === '1',
+  )
+  @IsBoolean()
+  is_public?: boolean;
+
+  @ApiPropertyOptional({
+    description: 'Menentukan apakah pelapor menerima notifikasi perubahan status',
+    example: true,
+    default: true,
+  })
+  @IsOptional()
+  @Transform(({ value }) =>
+    value === undefined ? undefined : value === 'true' || value === true || value === 1 || value === '1',
+  )
+  @IsBoolean()
+  notify_on_status?: boolean;
 
   @ApiProperty({
     type: 'string',

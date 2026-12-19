@@ -49,7 +49,7 @@ export class Report {
   @Column({
     type: 'enum',
     enum: ReportStatus,
-    default: ReportStatus.PENDING,
+    default: ReportStatus.SUBMITTED,
   })
   status: ReportStatus;
 
@@ -84,6 +84,12 @@ export class Report {
 
   @Column({ type: 'boolean', default: false })
   synced_from_vault: boolean;
+
+  @Column({ type: 'boolean', default: true })
+  is_public: boolean;
+
+  @Column({ type: 'boolean', default: true })
+  notify_on_status: boolean;
 
   @Column({ type: 'int', default: 0 })
   upvote_count: number;
