@@ -1,6 +1,6 @@
 import { Injectable, MessageEvent } from '@nestjs/common';
 import { filter, map, Observable, startWith, Subject } from 'rxjs';
-import { Report, ReportStatus, ReportStatusLog } from '../entities';
+import { Report, ReportStatus, ReportStatusLog, UserRole } from '../entities';
 
 export type ReportEventType = 'report.created' | 'report.status_updated';
 
@@ -48,9 +48,16 @@ export class ReportsEventsService {
     });
   }
 
-  streamFor(viewerId?: string): Observable<MessageEvent> {
+  streamFor(viewerId?: string, viewerRole?: UserRole): Observable<MessageEvent> {
+    const isPrivileged =
+      viewerRole === UserRole.ADMIN || viewerRole === UserRole.OFFICER;
     return this.events$.asObservable().pipe(
-      filter((event) => event.isPublic || (Boolean(viewerId) && event.reporterId === viewerId)),
+      filter(
+        (event) =>
+          isPrivileged ||
+          event.isPublic ||
+          (Boolean(viewerId) && event.reporterId === viewerId),
+      ),
       map(
         (event): MessageEvent => ({
           type: event.type,

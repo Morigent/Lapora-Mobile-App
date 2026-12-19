@@ -168,11 +168,19 @@ export class ReportsService {
     };
   }
 
-  async findReports(filterDto: FilterReportsDto, viewerId?: string) {
+  async findReports(
+    filterDto: FilterReportsDto,
+    viewerId?: string,
+    viewerRole?: UserRole,
+  ) {
     const ds = this.requireDataSource();
     const qb = ds.getRepository(Report).createQueryBuilder('report');
+    const isPrivileged =
+      viewerRole === UserRole.ADMIN || viewerRole === UserRole.OFFICER;
 
-    if (viewerId) {
+    if (isPrivileged) {
+      qb.where('1 = 1');
+    } else if (viewerId) {
       qb.where(
         '(report.is_public = true OR report.reporter_id = :viewerId)',
         { viewerId },

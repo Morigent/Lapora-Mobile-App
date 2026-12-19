@@ -113,6 +113,7 @@ export class ReportsController {
     const reports = await this.reportsService.findReports(
       filterDto,
       req.user?.id,
+      req.user?.role,
     );
     return {
       statusCode: 200,
@@ -147,7 +148,7 @@ export class ReportsController {
   streamReports(
     @Req() req: OptionalAuthenticatedRequest,
   ): Observable<MessageEvent> {
-    return this.reportsEvents.streamFor(req.user?.id);
+    return this.reportsEvents.streamFor(req.user?.id, req.user?.role);
   }
 
   @Get(':id')
