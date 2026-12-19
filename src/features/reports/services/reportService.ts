@@ -2,6 +2,7 @@ import * as Crypto from 'expo-crypto';
 import { File } from 'expo-file-system';
 import { Platform } from 'react-native';
 
+import { getSessionToken } from '@/features/auth/services/authService';
 import { titleForCategory, validateCaptureSession } from '@/features/camera/services/evidenceGate';
 import { listHazardZones } from '@/features/hazards/services/hazardService';
 import { STORAGE_KEYS, UPLOAD_MAX_ATTEMPTS } from '@/lib/constants';
@@ -16,11 +17,78 @@ import {
   type ReportCategoryId,
   type ReportDraft,
   type ReportFilter,
+  type ReportStatus,
   type UserProfile,
 } from '@/types/report';
 import { haversineMeters } from '@/utils/geo';
 
-import { appendStatusHistory, getReport, listReports, persistReport } from './reportRepository';
+import {
+  appendStatusHistory,
+  getReport,
+  getStatusHistory,
+  listReports,
+  persistReport,
+} from './reportRepository';
+
+type BackendStatusLog = {
+  id: string;
+  new_status: ReportStatus;
+  created_at: string;
+  notes?: string | null;
+};
+
+type BackendReport = {
+  id: string;
+  client_uuid?: string;
+  reporter_id: string;
+  title: string;
+  description: string;
+  category: ReportCategoryId;
+  severity: HazardLevel;
+  status: ReportStatus;
+  latitude: number | string;
+  longitude: number | string;
+  gps_accuracy_meters?: number | null;
+  address_text?: string | null;
+  watermarked_image_url?: string;
+  captured_at: string;
+  is_public?: boolean;
+  notify_on_status?: boolean;
+  created_at: string;
+  updated_at: string;
+  status_logs?: BackendStatusLog[];
+};
+
+function getApiBaseUrl(): string {
+  return process.env.EXPO_PUBLIC_API_URL?.trim().replace(/\/+$/, '') ?? '';
+}
+
+function mapBackendReport(raw: BackendReport, apiUrl: string): Report {
+  const imageUrl = raw.watermarked_image_url ?? '';
+  const photoPath = imageUrl.startsWith('/') ? `${apiUrl}${imageUrl}` : imageUrl;
+  return {
+    id: raw.id,
+    code: `LP-${raw.id.slice(0, 6).toUpperCase()}`,
+    authorId: raw.reporter_id,
+    authorName: 'Warga',
+    categoryId: raw.category,
+    title: raw.title,
+    description: raw.description,
+    hazardLevel: raw.severity,
+    status: raw.status,
+    point: { latitude: Number(raw.latitude), longitude: Number(raw.longitude) },
+    accuracyM: raw.gps_accuracy_meters ?? null,
+    locationMeasuredAt: raw.captured_at,
+    capturedAt: raw.captured_at,
+    locationConfirmed: true,
+    address: raw.address_text ?? null,
+    photoPath,
+    isPublic: raw.is_public ?? true,
+    notifyOnStatus: raw.notify_on_status ?? true,
+    createdAt: raw.created_at,
+    updatedAt: raw.updated_at,
+  };
+}
 
 export type SubmitErrorCode = 'gate' | 'offline' | 'upload' | 'photo_missing';
 
@@ -123,11 +191,60 @@ export async function submitReport(
   while (attempts < UPLOAD_MAX_ATTEMPTS) {
     attempts += 1;
     try {
+      const apiUrl = getApiBaseUrl();
       onProgress?.({
         percent: Math.min(92, 28 + attempts * 22),
         step: 'upload',
-        message: isRemoteConfigured ? 'Mengunggah ke server' : 'Menyimpan di perangkat',
+        message: apiUrl || isRemoteConfigured ? 'Mengunggah ke server' : 'Menyimpan di perangkat',
       });
+
+      if (apiUrl) {
+        const token = await getSessionToken();
+        if (!token) throw new Error('Sesi login tidak ditemukan. Masuk ulang dulu.');
+        const form = new FormData();
+        form.append('client_uuid', report.id);
+        form.append('title', report.title);
+        form.append('description', report.description);
+        form.append('category', report.categoryId);
+        form.append('severity', report.hazardLevel);
+        form.append('latitude', String(report.point.latitude));
+        form.append('longitude', String(report.point.longitude));
+        if (report.accuracyM != null) {
+          form.append('gps_accuracy_meters', String(report.accuracyM));
+        }
+        if (report.address) {
+          form.append('address_text', report.address);
+        }
+        form.append('captured_at', report.capturedAt);
+        form.append('is_public', String(report.isPublic));
+        form.append('notify_on_status', String(report.notifyOnStatus));
+        if (Platform.OS === 'web') {
+          const blob = await (await fetch(report.photoPath)).blob();
+          form.append('watermarked_image', blob, 'evidence.jpg');
+        } else {
+          form.append('watermarked_image', new File(report.photoPath) as unknown as Blob, 'evidence.jpg');
+        }
+
+        const res = await fetch(`${apiUrl}/api/reports`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}` },
+          body: form,
+        });
+        const body = (await res.json().catch(() => null)) as {
+          data?: BackendReport;
+          message?: string | string[];
+        } | null;
+        if (!res.ok || !body?.data) {
+          const msg = Array.isArray(body?.message) ? body.message[0] : body?.message;
+          throw new Error(msg || 'Server menolak unggahan laporan.');
+        }
+        const synced = mapBackendReport(body.data, apiUrl);
+        synced.authorName = input.profile.name;
+        await persistReport(synced);
+        await appendStatusHistory(synced.id, synced.status, 'Tersimpan di server backend.');
+        onProgress?.({ percent: 100, step: 'upload', message: 'Laporan tersimpan' });
+        return { ok: true, report: synced };
+      }
 
       if (isRemoteConfigured) {
         const supabase = getSupabase();
@@ -217,6 +334,41 @@ export async function searchReports(
   anchor: GeoPoint | null,
   viewerId: string | null = null,
 ): Promise<Report[]> {
+  const apiUrl = getApiBaseUrl();
+  if (apiUrl) {
+    try {
+      const params = new URLSearchParams();
+      if (filter.query.trim()) params.set('search', filter.query.trim());
+      if (filter.categories.length > 0) params.set('categories', filter.categories.join(','));
+      if (filter.statuses.length > 0) params.set('statuses', filter.statuses.join(','));
+      if (filter.windowDays != null) params.set('windowDays', String(filter.windowDays));
+      if (filter.area === 'nearby' && anchor) {
+        params.set('lat', String(anchor.latitude));
+        params.set('lng', String(anchor.longitude));
+        params.set('radius_meters', String(Math.round(filter.radiusKm * 1000)));
+      }
+      const token = await getSessionToken();
+      const res = await fetch(`${apiUrl}/api/reports?${params.toString()}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      });
+      if (res.ok) {
+        const body = (await res.json()) as { data?: BackendReport[] };
+        if (Array.isArray(body.data)) {
+          let remoteReports = body.data.map((row) => mapBackendReport(row, apiUrl));
+          if (filter.area === 'hazard') {
+            const zones = await listHazardZones();
+            remoteReports = remoteReports.filter((r) =>
+              zones.some((z) => haversineMeters(r.point, z.center) <= z.radiusM),
+            );
+          }
+          return remoteReports;
+        }
+      }
+    } catch {
+      // Fallback to local cache when offline
+    }
+  }
+
   const rows = await listReports();
   const query = filter.query.trim().toLowerCase();
   const zones = filter.area === 'hazard' ? await listHazardZones() : [];
@@ -252,12 +404,95 @@ export async function searchReports(
   });
 }
 
-export async function loadReportDetail(id: string, viewerId: string | null = null): Promise<Report | null> {
+export async function loadReportDetail(
+  id: string,
+  viewerId: string | null = null,
+): Promise<Report | null> {
+  const apiUrl = getApiBaseUrl();
+  if (apiUrl) {
+    try {
+      const token = await getSessionToken();
+      const res = await fetch(`${apiUrl}/api/reports/${encodeURIComponent(id)}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      });
+      if (res.ok) {
+        const body = (await res.json()) as { data?: BackendReport };
+        if (body.data) return mapBackendReport(body.data, apiUrl);
+      }
+      if (res.status === 404) return null;
+    } catch {
+      // Fallback to local cache when offline
+    }
+  }
   const report = await getReport(id);
   // Same rule as the list query: a private report is not readable by others,
   // so a hand-typed id cannot bypass the map filter.
   if (!report || (!report.isPublic && report.authorId !== viewerId)) return null;
   return report;
+}
+
+export async function loadReportStatusHistory(
+  id: string,
+): Promise<{ id: string; status: ReportStatus; at: string; note?: string }[]> {
+  const apiUrl = getApiBaseUrl();
+  if (apiUrl) {
+    try {
+      const token = await getSessionToken();
+      const res = await fetch(`${apiUrl}/api/reports/${encodeURIComponent(id)}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      });
+      if (res.ok) {
+        const body = (await res.json()) as { data?: BackendReport };
+        if (Array.isArray(body.data?.status_logs)) {
+          return body.data.status_logs.map((log) => ({
+            id: log.id,
+            status: log.new_status,
+            at: log.created_at,
+            note: log.notes ?? undefined,
+          }));
+        }
+      }
+    } catch {
+      // Fallback to local history
+    }
+  }
+  return getStatusHistory(id);
+}
+
+export async function updateReportStatusRemote(
+  id: string,
+  status: ReportStatus,
+  notes?: string,
+): Promise<{ ok: true; report: Report } | { ok: false; message: string }> {
+  const apiUrl = getApiBaseUrl();
+  if (!apiUrl) {
+    return { ok: false, message: 'Server backend belum dikonfigurasi.' };
+  }
+  const token = await getSessionToken();
+  if (!token) {
+    return { ok: false, message: 'Sesi admin tidak ditemukan. Masuk ulang.' };
+  }
+  try {
+    const res = await fetch(`${apiUrl}/api/reports/${encodeURIComponent(id)}/status`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ status, notes: notes?.trim() || undefined }),
+    });
+    const body = (await res.json().catch(() => null)) as {
+      data?: BackendReport;
+      message?: string | string[];
+    } | null;
+    if (!res.ok || !body?.data) {
+      const msg = Array.isArray(body?.message) ? body.message[0] : body?.message;
+      return { ok: false, message: msg || 'Gagal memperbarui status laporan.' };
+    }
+    return { ok: true, report: mapBackendReport(body.data, apiUrl) };
+  } catch {
+    return { ok: false, message: 'Tidak dapat terhubung ke server backend.' };
+  }
 }
 export async function distanceToReport(report: Report, anchor: GeoPoint | null): Promise<number | null> {
   return anchor ? haversineMeters(anchor, report.point) : null;

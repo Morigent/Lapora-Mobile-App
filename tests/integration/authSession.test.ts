@@ -226,3 +226,74 @@ describe('updatePreferences', () => {
     expect(result).toMatchObject({ ok: false, error: { code: 'storage' } });
   });
 });
+
+describe('remote NestJS auth integration (EXPO_PUBLIC_API_URL)', () => {
+  const originalApiUrl = process.env.EXPO_PUBLIC_API_URL;
+  const originalFetch = globalThis.fetch;
+
+  afterEach(() => {
+    if (originalApiUrl === undefined) delete process.env.EXPO_PUBLIC_API_URL;
+    else process.env.EXPO_PUBLIC_API_URL = originalApiUrl;
+    globalThis.fetch = originalFetch;
+  });
+
+  it('registers, logs in, restores session, and updates preferences via NestJS API', async () => {
+    process.env.EXPO_PUBLIC_API_URL = 'http://localhost:3000';
+    const remoteProfile = {
+      id: 'user-db-1',
+      name: 'Warga Baru',
+      email: 'warga@lapora.id',
+      phone: '081234567890',
+      isPublic: true,
+      notifyOnStatus: true,
+    };
+
+    const mockFetch = jest.fn(async (url: string, init?: RequestInit) => {
+      if (url === 'http://localhost:3000/api/auth/register') {
+        return {
+          ok: true,
+          status: 201,
+          json: async () => ({ token: 'jwt-reg-token', profile: remoteProfile }),
+        } as Response;
+      }
+      if (url === 'http://localhost:3000/api/auth/me') {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => remoteProfile,
+        } as Response;
+      }
+      if (url === 'http://localhost:3000/api/auth/preferences') {
+        const patch = JSON.parse(String(init?.body ?? '{}')) as { isPublic?: boolean };
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ ...remoteProfile, ...patch }),
+        } as Response;
+      }
+      return {
+        ok: false,
+        status: 404,
+        json: async () => ({ message: 'Not found' }),
+      } as Response;
+    });
+    globalThis.fetch = mockFetch as unknown as typeof fetch;
+
+    const reg = await registerAccount(registration({ name: 'Warga Baru', email: 'warga@lapora.id' }));
+    expect(reg).toEqual({ ok: true, profile: remoteProfile });
+    expect(JSON.parse(secrets.get(STORAGE_KEYS.session) ?? 'null')).toMatchObject({
+      token: 'jwt-reg-token',
+      userId: 'user-db-1',
+    });
+
+    const restored = await restoreSession();
+    expect(restored).toEqual(remoteProfile);
+
+    const updated = await updatePreferences('user-db-1', { isPublic: false });
+    expect(updated).toEqual({
+      ok: true,
+      profile: { ...remoteProfile, isPublic: false },
+    });
+    expect(mockFetch).toHaveBeenCalledTimes(3);
+  });
+});

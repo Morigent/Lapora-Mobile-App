@@ -6,7 +6,7 @@ import { useAuthStore } from '@/stores/authStore';
 import { haversineMeters } from '@/utils/geo';
 
 import { listReportsForAuthor } from '../services/reportRepository';
-import { readDraft } from '../services/reportService';
+import { readDraft, searchReports } from '../services/reportService';
 
 export type HomeData = {
   loading: boolean;
@@ -37,8 +37,22 @@ export function useHomeData(anchor: GeoPoint | null, refreshKey = 0): HomeData &
     let cancelled = false;
     (async () => {
       try {
+        const useRemoteApi = Boolean(process.env.EXPO_PUBLIC_API_URL?.trim());
         const [reports, zones, draft] = await Promise.all([
-          listReportsForAuthor(profile?.id ?? 'guest'),
+          useRemoteApi
+            ? searchReports(
+                {
+                  query: '',
+                  categories: [],
+                  statuses: [],
+                  windowDays: null,
+                  area: 'city',
+                  radiusKm: 50,
+                },
+                anchor,
+                profile?.id ?? null,
+              )
+            : listReportsForAuthor(profile?.id ?? 'guest'),
           listHazardZones(),
           readDraft(),
         ]);

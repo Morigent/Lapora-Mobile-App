@@ -114,11 +114,14 @@ export type ReportCreationStatus =
   | 'error'
   | 'cancelled';
 
+export type UserRole = 'CITIZEN' | 'OFFICER' | 'ADMIN';
+
 export type UserProfile = {
   id: string;
   name: string;
   email: string;
   phone: string;
+  role?: UserRole;
   isPublic: boolean;
   notifyOnStatus: boolean;
 };
