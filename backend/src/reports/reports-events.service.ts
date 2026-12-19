@@ -1,5 +1,5 @@
 import { Injectable, MessageEvent } from '@nestjs/common';
-import { filter, map, Observable, Subject } from 'rxjs';
+import { filter, map, Observable, startWith, Subject } from 'rxjs';
 import { Report, ReportStatus, ReportStatusLog } from '../entities';
 
 export type ReportEventType = 'report.created' | 'report.status_updated';
@@ -57,6 +57,10 @@ export class ReportsEventsService {
           data: event.payload,
         }),
       ),
+      startWith<MessageEvent>({
+        type: 'connected',
+        data: { status: 'listening', at: new Date().toISOString() },
+      }),
     );
   }
 }

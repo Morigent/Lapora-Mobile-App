@@ -52,11 +52,12 @@ describe('ReportsEventsService (Real-Time SSE)', () => {
     s2.unsubscribe();
     s3.unsubscribe();
 
-    expect(anonReceived).toHaveLength(1);
-    expect(anonReceived[0].type).toBe('report.created');
+    expect(anonReceived).toHaveLength(2);
+    expect(anonReceived[0].type).toBe('connected');
+    expect(anonReceived[1].type).toBe('report.created');
 
-    expect(otherReceived).toHaveLength(1);
-    expect(ownerReceived).toHaveLength(3);
-    expect(ownerReceived[2].type).toBe('report.status_updated');
+    expect(otherReceived).toHaveLength(2);
+    expect(ownerReceived).toHaveLength(4);
+    expect(ownerReceived[3].type).toBe('report.status_updated');
   });
 });
