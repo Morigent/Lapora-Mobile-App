@@ -41,3 +41,28 @@ export class JwtAuthGuard implements CanActivate {
     return true;
   }
 }
+
+export type OptionalAuthenticatedRequest = Request & {
+  user?: AuthenticatedUser;
+};
+
+@Injectable()
+export class OptionalJwtAuthGuard implements CanActivate {
+  canActivate(context: ExecutionContext): boolean {
+    const request = context
+      .switchToHttp()
+      .getRequest<OptionalAuthenticatedRequest>();
+    const authHeader = request.headers.authorization;
+    if (authHeader?.startsWith('Bearer ')) {
+      const payload = verifyJwt(authHeader.slice(7).trim());
+      if (payload) {
+        request.user = {
+          id: payload.sub,
+          email: payload.email,
+          role: payload.role,
+        };
+      }
+    }
+    return true;
+  }
+}

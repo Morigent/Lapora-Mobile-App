@@ -69,5 +69,14 @@ export class FilterReportsDto {
   @Type(() => Number)
   @IsNumber()
   radius_meters?: number = 5000;
+
+  @ApiPropertyOptional({
+    description: 'Rentang waktu laporan dalam hari terakhir (misal: 1, 7, 30)',
+    example: 7,
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  windowDays?: number;
 }
 

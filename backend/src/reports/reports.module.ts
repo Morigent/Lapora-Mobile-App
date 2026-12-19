@@ -1,10 +1,14 @@
 import { Module } from '@nestjs/common';
-import { ReportsController } from './reports.controller';
+import { AuthModule } from '../auth/auth.module';
 import { HazardZonesController } from './hazard-zones.controller';
+import { HazardZonesService } from './hazard-zones.service';
+import { ReportsController } from './reports.controller';
+import { ReportsService } from './reports.service';
 
 @Module({
+  imports: [AuthModule],
   controllers: [ReportsController, HazardZonesController],
-  exports: [],
+  providers: [ReportsService, HazardZonesService],
+  exports: [ReportsService, HazardZonesService],
 })
 export class ReportsModule {}
-
