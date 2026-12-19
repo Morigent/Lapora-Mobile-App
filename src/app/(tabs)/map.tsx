@@ -42,8 +42,8 @@ export default function MapScreen() {
   const { reports, loading } = useReportFilters({ ...filter, query: search }, point);
 
   useEffect(() => {
-    if (point) setCenter(point);
-  }, [point, setCenter]);
+    if (point && !selectedId) setCenter(point);
+  }, [point, selectedId, setCenter]);
 
   const mapWidth = width - layout.margin * 2;
   const mapHeight = Math.max(260, Math.min(420, height * 0.44));
@@ -58,7 +58,15 @@ export default function MapScreen() {
         <View style={styles.header}>
           <View style={styles.titleRow}>
             <AppText variant="h1">Peta Laporan</AppText>
-            <IconButton icon="target" label="Gunakan lokasi saya" onPress={request} />
+            <IconButton
+              icon="target"
+              label="Gunakan lokasi saya"
+              onPress={() => {
+                select(null);
+                if (point) setCenter(point);
+                void request();
+              }}
+            />
           </View>
           <View
             style={[

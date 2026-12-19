@@ -4,35 +4,54 @@ import { StyleSheet, View } from 'react-native';
 
 import { AppButton } from '@/components/common/AppButton';
 import { AppCard } from '@/components/common/AppCard';
+import { AppChip } from '@/components/common/AppChip';
 import { AppText } from '@/components/common/AppText';
 import { ErrorState, LoadingState } from '@/components/common/Feedback';
 import { Icon } from '@/components/common/Icon';
 import { IconButton } from '@/components/common/IconButton';
 import { Screen } from '@/components/common/Screen';
 import { StatusBadge } from '@/components/common/StatusBadge';
+import { TextField } from '@/components/common/TextField';
 import { ReportEvidence } from '@/components/report/ReportEvidence';
 import { StatusTimeline, type StatusEvent } from '@/components/report/StatusTimeline';
 import { border, radius, space } from '@/constants/design';
 import { CATEGORY_LABEL, HAZARD_META } from '@/constants/reportMeta';
 import { useLocationTracking } from '@/features/location/hooks/useLocationTracking';
-import { getStatusHistory } from '@/features/reports/services/reportRepository';
-import { loadReportDetail } from '@/features/reports/services/reportService';
+import {
+  loadReportDetail,
+  loadReportStatusHistory,
+  updateReportStatusRemote,
+} from '@/features/reports/services/reportService';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuthStore } from '@/stores/authStore';
-import { type Report } from '@/types/report';
+import { useMapStore } from '@/stores/mapStore';
+import { type Report, type ReportStatus } from '@/types/report';
 import { formatCoordinates, formatShortStamp } from '@/utils/date';
 import { formatAccuracy, formatDistance, haversineMeters } from '@/utils/geo';
+
+const ADMIN_STATUS_OPTIONS: { value: ReportStatus; label: string }[] = [
+  { value: 'under_review', label: 'Ditinjau' },
+  { value: 'in_progress', label: 'Diproses' },
+  { value: 'resolved', label: 'Selesai' },
+  { value: 'rejected', label: 'Ditolak' },
+];
 
 /** Design screen 14. */
 export default function ReportDetailScreen() {
   const { colors } = useTheme();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const viewerId = useAuthStore((state) => state.profile?.id ?? null);
+  const profile = useAuthStore((state) => state.profile);
+  const viewerId = profile?.id ?? null;
+  const canModerate = profile?.role === 'ADMIN' || profile?.role === 'OFFICER';
   const { point } = useLocationTracking();
   const [report, setReport] = useState<Report | null>(null);
   const [events, setEvents] = useState<StatusEvent[]>([]);
   const [loading, setLoading] = useState(true);
+  const [nextStatus, setNextStatus] = useState<ReportStatus>('under_review');
+  const [adminNotes, setAdminNotes] = useState('');
+  const [savingStatus, setSavingStatus] = useState(false);
+  const [adminFeedback, setAdminFeedback] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -40,13 +59,32 @@ export default function ReportDetailScreen() {
       const found = id ? await loadReportDetail(id, viewerId) : null;
       if (cancelled) return;
       setReport(found);
-      if (found) setEvents((await getStatusHistory(found.id)) as StatusEvent[]);
+      if (found) {
+        setNextStatus(found.status === 'submitted' ? 'under_review' : found.status);
+        setEvents((await loadReportStatusHistory(found.id)) as StatusEvent[]);
+      }
       setLoading(false);
     })();
     return () => {
       cancelled = true;
     };
   }, [id, viewerId]);
+
+  const submitStatusUpdate = async () => {
+    if (!report) return;
+    setSavingStatus(true);
+    setAdminFeedback(null);
+    const result = await updateReportStatusRemote(report.id, nextStatus, adminNotes);
+    setSavingStatus(false);
+    if (!result.ok) {
+      setAdminFeedback(result.message);
+      return;
+    }
+    setReport(result.report);
+    setAdminNotes('');
+    setAdminFeedback('Status laporan berhasil diperbarui.');
+    setEvents((await loadReportStatusHistory(report.id)) as StatusEvent[]);
+  };
 
   if (loading) {
     return (
@@ -132,9 +170,61 @@ export default function ReportDetailScreen() {
         <StatusTimeline events={events} />
       </View>
 
+      {canModerate ? (
+        <AppCard padding={16} shadow={false} background={colors.paper2}>
+          <View style={styles.adminPanel}>
+            <AppText variant="label" color="ink3">
+              PANEL VERIFIKASI ADMIN
+            </AppText>
+            <View style={styles.adminChips}>
+              {ADMIN_STATUS_OPTIONS.map((opt) => (
+                <AppChip
+                  key={opt.value}
+                  label={opt.label}
+                  size="small"
+                  selected={nextStatus === opt.value}
+                  onPress={() => setNextStatus(opt.value)}
+                />
+              ))}
+            </View>
+            <TextField
+              label="Catatan petugas (opsional)"
+              value={adminNotes}
+              onChangeText={setAdminNotes}
+              placeholder="Misal: Tim lapangan sedang meninjau lokasi..."
+              multiline
+            />
+            {adminFeedback ? (
+              <AppText variant="bodySmall" color="accent">
+                {adminFeedback}
+              </AppText>
+            ) : null}
+            <AppButton
+              label="Simpan Status"
+              icon="check"
+              loading={savingStatus}
+              onPress={submitStatusUpdate}
+            />
+          </View>
+        </AppCard>
+      ) : null}
+
       <View style={styles.actions}>
-        <AppButton label="Lihat di peta" variant="outline" icon="map" onPress={() => router.push('/(tabs)/map')} />
-        <AppButton label="Laporkan masalah lain" icon="camera" onPress={() => router.push('/report/camera')} />
+        <AppButton
+          label="Lihat di peta"
+          variant="outline"
+          icon="map"
+          onPress={() => {
+            const mapStore = useMapStore.getState();
+            mapStore.setFilter({ area: 'city' });
+            mapStore.setCenter(report.point);
+            mapStore.select(report.id);
+            router.push('/(tabs)/map');
+          }}
+        />
+        {!canModerate ? (
+          <AppButton label="Laporkan masalah lain" icon="camera" onPress={() => router.push('/report/camera')} />
+        ) : null}
       </View>
     </Screen>
   );
@@ -173,4 +263,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   actions: { gap: space.sm },
+  adminPanel: { gap: space.md },
+  adminChips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
 });

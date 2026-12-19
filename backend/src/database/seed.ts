@@ -53,11 +53,13 @@ export async function ensurePostgisExtension(databaseUrl: string): Promise<void>
 
 export type SeedSummary = {
   userCreated: boolean;
+  adminCreated: boolean;
   hazardZonesInserted: number;
   reportsInserted: number;
 };
 
 const SEED_USER_EMAIL = 'rani@lapora.id';
+const SEED_ADMIN_EMAIL = 'admin@lapora.id';
 
 export async function seedDatabase(dataSource: DataSource): Promise<SeedSummary> {
   const userRepo = dataSource.getRepository(User);
@@ -86,6 +88,23 @@ export async function seedDatabase(dataSource: DataSource): Promise<SeedSummary>
   } else if (!demoUser.password_hash.startsWith('scrypt$')) {
     demoUser.password_hash = await hashPassword('lapora123');
     demoUser = await userRepo.save(demoUser);
+  }
+
+  let demoAdmin = await userRepo.findOne({ where: { email: SEED_ADMIN_EMAIL } });
+  let adminCreated = false;
+  if (!demoAdmin) {
+    demoAdmin = await userRepo.save(
+      userRepo.create({
+        name: 'Admin Lapora',
+        email: SEED_ADMIN_EMAIL,
+        phone: '081100000001',
+        password_hash: await hashPassword('admin123'),
+        role: UserRole.ADMIN,
+        is_public: false,
+        notify_on_status: true,
+      }),
+    );
+    adminCreated = true;
   }
 
   let hazardZonesInserted = 0;
@@ -241,7 +260,7 @@ export async function seedDatabase(dataSource: DataSource): Promise<SeedSummary>
     reportsInserted = sampleReports.length;
   }
 
-  return { userCreated, hazardZonesInserted, reportsInserted };
+  return { userCreated, adminCreated, hazardZonesInserted, reportsInserted };
 }
 
 @Injectable()

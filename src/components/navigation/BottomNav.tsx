@@ -7,6 +7,7 @@ import { Icon, type IconName } from '@/components/common/Icon';
 import { PressableScale } from '@/components/common/PressableScale';
 import { border, radius } from '@/constants/design';
 import { useTheme } from '@/hooks/use-theme';
+import { useAuthStore } from '@/stores/authStore';
 
 const ITEMS: { key: string; label: string; icon: IconName; href: string }[] = [
   { key: 'home', label: 'Beranda', icon: 'home', href: '/(tabs)/home' },
@@ -20,6 +21,8 @@ export function BottomNav() {
   const insets = useSafeAreaInsets();
   const pathname = usePathname();
   const router = useRouter();
+  const role = useAuthStore((state) => state.profile?.role);
+  const isModerator = role === 'ADMIN' || role === 'OFFICER';
 
   return (
     <View
@@ -37,24 +40,28 @@ export function BottomNav() {
           <NavItem key={key} {...item} active={pathname.includes(key)} />
         ))}
 
-        <View style={styles.centerSlot}>
-          <PressableScale
-            accessibilityRole="button"
-            accessibilityLabel="Lapor kerusakan"
-            onPress={() => router.push('/report/camera')}
-          >
-            <View style={[styles.action, { backgroundColor: colors.accent, borderColor: colors.ink }]}>
-              <Icon name="camera" size={24} color={colors.paper} />
-            </View>
-          </PressableScale>
-          <AppText variant="meta" color="ink" style={styles.actionLabel}>
-            LAPOR
-          </AppText>
-        </View>
+        {!isModerator ? (
+          <View style={styles.centerSlot}>
+            <PressableScale
+              accessibilityRole="button"
+              accessibilityLabel="Lapor kerusakan"
+              onPress={() => router.push('/report/camera')}
+            >
+              <View style={[styles.action, { backgroundColor: colors.accent, borderColor: colors.ink }]}>
+                <Icon name="camera" size={24} color={colors.paper} />
+              </View>
+            </PressableScale>
+            <AppText variant="meta" color="ink" style={styles.actionLabel}>
+              LAPOR
+            </AppText>
+          </View>
+        ) : null}
 
-        {ITEMS.slice(2).map(({ key, ...item }) => (
-          <NavItem key={key} {...item} active={pathname.includes(key)} />
-        ))}
+        {ITEMS.slice(2)
+          .filter((item) => !(isModerator && item.key === 'history'))
+          .map(({ key, ...item }) => (
+            <NavItem key={key} {...item} active={pathname.includes(key)} />
+          ))}
       </View>
     </View>
   );

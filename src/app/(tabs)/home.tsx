@@ -1,4 +1,5 @@
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AppBar } from '@/components/common/AppBar';
@@ -18,18 +19,39 @@ import { border, radius, space } from '@/constants/design';
 import { REPORT_CATEGORIES } from '@/constants/reportMeta';
 import { useLocationTracking } from '@/features/location/hooks/useLocationTracking';
 import { useHomeData } from '@/features/reports/hooks/useHomeData';
+import { useReportRealtime } from '@/features/reports/hooks/useReportRealtime';
 import { useTheme } from '@/hooks/use-theme';
 import { DEFAULT_MAP_RADIUS_KM } from '@/lib/constants';
 import { useAuthStore } from '@/stores/authStore';
 import { formatRelative } from '@/utils/date';
-import { formatDistance } from '@/utils/geo';
+import { formatDistance, haversineMeters } from '@/utils/geo';
+
+type AdminSection = 'laporan' | 'terverifikasi' | 'selesai' | 'ditolak';
+
+const ADMIN_SECTIONS: { key: AdminSection; label: string; statuses: string[] }[] = [
+  { key: 'laporan', label: 'Laporan', statuses: ['submitted'] },
+  { key: 'terverifikasi', label: 'Terverifikasi', statuses: ['under_review', 'in_progress'] },
+  { key: 'selesai', label: 'Selesai', statuses: ['resolved'] },
+  { key: 'ditolak', label: 'Ditolak', statuses: ['rejected'] },
+];
 
 export default function HomeScreen() {
   const { colors } = useTheme();
   const router = useRouter();
   const profile = useAuthStore((state) => state.profile);
-  const { point, request } = useLocationTracking();
+  const isModerator = profile?.role === 'ADMIN' || profile?.role === 'OFFICER';
+  const { point } = useLocationTracking();
   const home = useHomeData(point);
+  const [adminTab, setAdminTab] = useState<AdminSection>('laporan');
+
+  useReportRealtime(Boolean(profile), home.reload);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (isModerator) home.reload();
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isModerator]),
+  );
 
   const firstName = profile?.name.split(' ')[0] ?? 'Warga';
   const hour = new Date().getHours();
@@ -50,6 +72,12 @@ export default function HomeScreen() {
     );
   }
 
+  const origin = point ?? { latitude: -7.7956, longitude: 110.3695 };
+  const adminGroups = ADMIN_SECTIONS.map((sec) => ({
+    ...sec,
+    items: home.mine.filter((r) => sec.statuses.includes(r.status)),
+  }));
+  const activeAdminGroup = adminGroups.find((g) => g.key === adminTab) ?? adminGroups[0];
   const isEmpty = home.nearby.length === 0;
 
   return (
@@ -66,7 +94,7 @@ export default function HomeScreen() {
         <IconButton icon="bell" label="Notifikasi" onPress={() => router.push('/(tabs)/profile')} />
       </View>
 
-      {home.draft ? (
+      {!isModerator && home.draft ? (
         <AppCard
           background={colors.paper2}
           padding={14}
@@ -88,124 +116,179 @@ export default function HomeScreen() {
         </AppCard>
       ) : null}
 
-      <AppCard
-        background={colors.ink}
-        borderColor={colors.ink}
-        padding={18}
-        onPress={() => router.push('/report/camera')}
-        accessibilityLabel="Buat laporan baru"
-      >
-        <View style={styles.ctaRow}>
-          <View style={styles.ctaText}>
-            <AppText variant="label" color="paper2">
-              MULAI DALAM 30 DETIK
-            </AppText>
-            <AppText variant="display" color="paper" style={styles.ctaTitle}>
-              Buat{'\n'}Laporan
-            </AppText>
-            <View style={[styles.ctaChip, { borderColor: colors.ink3 }]}>
-              <Icon name="camera" size={13} color={colors.paper2} />
-              <AppText variant="meta" color="paper2">
-                Kamera dalam aplikasi
+      {!isModerator ? (
+        <AppCard
+          background={colors.ink}
+          borderColor={colors.ink}
+          padding={18}
+          onPress={() => router.push('/report/camera')}
+          accessibilityLabel="Buat laporan baru"
+        >
+          <View style={styles.ctaRow}>
+            <View style={styles.ctaText}>
+              <AppText variant="label" color="paper2">
+                MULAI DALAM 30 DETIK
               </AppText>
+              <AppText variant="display" color="paper" style={styles.ctaTitle}>
+                Buat{'\n'}Laporan
+              </AppText>
+              <View style={[styles.ctaChip, { borderColor: colors.ink3 }]}>
+                <Icon name="camera" size={13} color={colors.paper2} />
+                <AppText variant="meta" color="paper2">
+                  Kamera dalam aplikasi
+                </AppText>
+              </View>
+            </View>
+            <View style={[styles.ctaCircle, { backgroundColor: colors.accent }]}>
+              <Icon name="arrow" size={26} color={colors.paper} />
             </View>
           </View>
-          <View style={[styles.ctaCircle, { backgroundColor: colors.accent }]}>
-            <Icon name="arrow" size={26} color={colors.paper} />
-          </View>
-        </View>
-      </AppCard>
+        </AppCard>
+      ) : null}
 
-      <View style={styles.statsRow}>
-        <Stat value={String(home.mine.length)} label="Laporan saya" />
-        <Stat value={String(home.verifiedCount)} label="Terverifikasi" />
-        <Stat value={String(home.hazardCount)} label="Area rawan" accent />
-      </View>
-
-      {isEmpty ? (
-        <EmptyState
-          icon="map"
-          title={'Belum ada laporan\ndi sekitarmu'}
-          body="Peta hanya menampilkan laporan yang tersedia pada sistem — bukan seluruh kerusakan kota."
-          primaryLabel="Buat laporan pertama"
-          onPrimary={() => router.push('/report/camera')}
-          secondaryLabel="Muat ulang"
-          onSecondary={home.reload}
-          footnote={`Radius awal ${formatDistance(DEFAULT_MAP_RADIUS_KM * 1000)} · bisa diubah di filter`}
-        >
-          <View style={styles.chipWrap}>
-            {REPORT_CATEGORIES.slice(0, 4).map((category) => (
-              <AppChip key={category.id} label={category.label} size="small" />
-            ))}
+      {isModerator ? (
+        <>
+          <View style={styles.adminGrid}>
+            {adminGroups.map((sec) => {
+              const selected = sec.key === adminTab;
+              return (
+                <PressableScale
+                  key={sec.key}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected }}
+                  onPress={() => setAdminTab(sec.key)}
+                  style={[
+                    styles.adminStat,
+                    {
+                      borderColor: selected ? colors.ink : colors.paper3,
+                      backgroundColor: selected ? colors.ink : colors.paper2,
+                    },
+                  ]}
+                >
+                  <AppText variant="number" color={selected ? 'paper' : 'ink'}>
+                    {String(sec.items.length)}
+                  </AppText>
+                  <AppText variant="meta" color={selected ? 'paper2' : 'ink3'} style={styles.statLabel}>
+                    {sec.label}
+                  </AppText>
+                </PressableScale>
+              );
+            })}
           </View>
-        </EmptyState>
+
+          <View style={styles.section}>
+            <View style={styles.sectionHead}>
+              <AppText variant="h3">{activeAdminGroup.label}</AppText>
+              <PressableScale accessibilityRole="button" onPress={home.reload}>
+                <AppText variant="meta" color="ink2" style={styles.sectionLink}>
+                  MUAT ULANG ↻
+                </AppText>
+              </PressableScale>
+            </View>
+
+            {activeAdminGroup.items.length === 0 ? (
+              <AppCard background={colors.paper2} padding={16} shadow={false}>
+                <AppText variant="bodySmall" color="ink3" align="center">
+                  Belum ada laporan di bagian {activeAdminGroup.label.toLowerCase()}.
+                </AppText>
+              </AppCard>
+            ) : (
+              activeAdminGroup.items.map((report) => {
+                const distanceM = haversineMeters(origin, report.point);
+                return (
+                  <PressableScale
+                    key={report.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={report.title}
+                    onPress={() => router.push({ pathname: '/report/[id]', params: { id: report.id } })}
+                  >
+                    <View style={[styles.row, { borderColor: colors.paper3 }]}>
+                      <ReportThumb report={report} size={56} />
+                      <View style={styles.rowBody}>
+                        <AppText variant="bodySmall" weight="600" numberOfLines={1}>
+                          {report.title}
+                        </AppText>
+                        <AppText variant="bodySmall" color="ink3" numberOfLines={1}>
+                          {[report.address ?? 'Tanpa nama jalan', formatDistance(distanceM), formatRelative(report.capturedAt)].join(' · ')}
+                        </AppText>
+                      </View>
+                      <StatusBadge status={report.status} compact />
+                    </View>
+                  </PressableScale>
+                );
+              })
+            )}
+          </View>
+        </>
       ) : (
-        <View style={styles.section}>
-          <View style={styles.sectionHead}>
-            <AppText variant="h3">Laporan terdekat</AppText>
-            <PressableScale accessibilityRole="button" onPress={() => router.push('/(tabs)/map')}>
-              <AppText variant="meta" color="ink2" style={styles.sectionLink}>
-                PETA →
-              </AppText>
-            </PressableScale>
+        <>
+          <View style={styles.statsRow}>
+            <Stat value={String(home.mine.length)} label="Laporan saya" />
+            <Stat value={String(home.verifiedCount)} label="Terverifikasi" />
           </View>
 
-          {home.nearby.map(({ report, distanceM }) => (
-            <PressableScale
-              key={report.id}
-              accessibilityRole="button"
-              accessibilityLabel={report.title}
-              onPress={() => router.push({ pathname: '/report/[id]', params: { id: report.id } })}
+          {isEmpty ? (
+            <EmptyState
+              icon="map"
+              title={'Belum ada laporan\ndi sekitarmu'}
+              body="Peta hanya menampilkan laporan yang tersedia pada sistem — bukan seluruh kerusakan kota."
+              primaryLabel="Buat laporan pertama"
+              onPrimary={() => router.push('/report/camera')}
+              secondaryLabel="Muat ulang"
+              onSecondary={home.reload}
+              footnote={`Radius awal ${formatDistance(DEFAULT_MAP_RADIUS_KM * 1000)} · bisa diubah di filter`}
             >
-              <View style={[styles.row, { borderColor: colors.paper3 }]}>
-                <ReportThumb report={report} size={56} />
-                <View style={styles.rowBody}>
-                  <AppText variant="bodySmall" weight="600" numberOfLines={1}>
-                    {report.title}
-                  </AppText>
-                  <AppText variant="bodySmall" color="ink3" numberOfLines={1}>
-                    {[report.address ?? 'Tanpa nama jalan', formatDistance(distanceM), formatRelative(report.capturedAt)].join(' · ')}
-                  </AppText>
-                </View>
-                <StatusBadge status={report.status} compact />
+              <View style={styles.chipWrap}>
+                {REPORT_CATEGORIES.slice(0, 4).map((category) => (
+                  <AppChip key={category.id} label={category.label} size="small" />
+                ))}
               </View>
-            </PressableScale>
-          ))}
-        </View>
+            </EmptyState>
+          ) : (
+            <View style={styles.section}>
+              <View style={styles.sectionHead}>
+                <AppText variant="h3">Laporan terdekat</AppText>
+                <PressableScale accessibilityRole="button" onPress={() => router.push('/(tabs)/map')}>
+                  <AppText variant="meta" color="ink2" style={styles.sectionLink}>
+                    PETA →
+                  </AppText>
+                </PressableScale>
+              </View>
+
+              {home.nearby.map(({ report, distanceM }) => (
+                <PressableScale
+                  key={report.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={report.title}
+                  onPress={() => router.push({ pathname: '/report/[id]', params: { id: report.id } })}
+                >
+                  <View style={[styles.row, { borderColor: colors.paper3 }]}>
+                    <ReportThumb report={report} size={56} />
+                    <View style={styles.rowBody}>
+                      <AppText variant="bodySmall" weight="600" numberOfLines={1}>
+                        {report.title}
+                      </AppText>
+                      <AppText variant="bodySmall" color="ink3" numberOfLines={1}>
+                        {[report.address ?? 'Tanpa nama jalan', formatDistance(distanceM), formatRelative(report.capturedAt)].join(' · ')}
+                      </AppText>
+                    </View>
+                    <StatusBadge status={report.status} compact />
+                  </View>
+                </PressableScale>
+              ))}
+            </View>
+          )}
+        </>
       )}
 
-      <AppCard background={colors.paper2} padding={14} shadow={false}>
-        <View style={styles.hazardRow}>
-          <PressableScale
-            accessibilityRole="button"
-            accessibilityLabel="Area rawan bencana"
-            onPress={() => router.push('/(tabs)/map')}
-            style={styles.hazardBody}
-          >
-            <View style={styles.hazardIcon}>
-              <Icon name="alert" size={18} color={colors.accent} />
-            </View>
-            <View style={styles.hazardText}>
-              <AppText variant="bodySmall" weight="600">
-                Area rawan bencana
-              </AppText>
-              <AppText variant="meta" color="ink3">
-                Bukan peringatan resmi · {home.hazardCount} lokasi
-              </AppText>
-            </View>
-          </PressableScale>
-          <PressableScale accessibilityRole="button" accessibilityLabel="Perbarui lokasi" onPress={request}>
-            <Icon name="refresh" size={18} color={colors.ink3} />
-          </PressableScale>
-        </View>
-      </AppCard>
-
-      <AppButton
-        label="Laporkan kerusakan baru"
-        variant="outline"
-        icon="camera"
-        onPress={() => router.push('/report/camera')}
-      />
+      {!isModerator ? (
+        <AppButton
+          label="Laporkan kerusakan baru"
+          variant="outline"
+          icon="camera"
+          onPress={() => router.push('/report/camera')}
+        />
+      ) : null}
     </Screen>
   );
 }
@@ -251,6 +334,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   statsRow: { flexDirection: 'row', gap: space.sm },
+  adminGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  adminStat: {
+    width: '48%',
+    borderWidth: 1.4,
+    borderRadius: radius.tile,
+    padding: space.md,
+    gap: 2,
+  },
   stat: { flex: 1, borderWidth: 1.4, borderRadius: radius.tile, padding: space.md, gap: 2 },
   statLabel: { fontSize: 10 },
   section: { gap: space.sm },
@@ -265,8 +356,4 @@ const styles = StyleSheet.create({
   },
   rowBody: { flex: 1, gap: 1 },
   chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, justifyContent: 'center', marginVertical: 4 },
-  hazardRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  hazardBody: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md },
-  hazardIcon: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
-  hazardText: { flex: 1, gap: 2 },
 });

@@ -141,6 +141,11 @@ export default function FailedScreen() {
                 {attemptedAt ? formatTime(attemptedAt) : '—'}
               </AppText>
             </View>
+            {error?.detail ? (
+              <AppText variant="bodySmall" color="accent">
+                Detail: {error.detail}
+              </AppText>
+            ) : null}
           </>
         )}
         {input ? (

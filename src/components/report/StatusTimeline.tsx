@@ -20,7 +20,7 @@ export function StatusTimeline({ events }: { events: StatusEvent[] }) {
         const meta = STATUS_META[event.status];
         const last = index === events.length - 1;
         return (
-          <View key={event.id} style={styles.row}>
+          <View key={`${event.id}-${event.at}-${index}`} style={styles.row}>
             <View style={styles.rail}>
               <View
                 style={[

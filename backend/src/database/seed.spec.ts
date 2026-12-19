@@ -30,8 +30,14 @@ describe('database PostGIS config & initial seeder', () => {
       getRepository(entity: unknown) {
         if (entity === User) {
           return {
-            findOne: jest.fn(async () => users[0] ?? null),
-            create: jest.fn((input: Partial<User>) => ({ id: 'user-seed-1', ...input })),
+            findOne: jest.fn(
+              async ({ where }: { where: { email?: string } }) =>
+                users.find((u) => u.email === where.email) ?? null,
+            ),
+            create: jest.fn((input: Partial<User>) => ({
+              id: `user-seed-${users.length + 1}`,
+              ...input,
+            })),
             save: jest.fn(async (input: Partial<User>) => {
               users.push(input);
               return input;
@@ -65,6 +71,7 @@ describe('database PostGIS config & initial seeder', () => {
     const firstRun = await seedDatabase(mockDataSource);
     expect(firstRun).toEqual({
       userCreated: true,
+      adminCreated: true,
       hazardZonesInserted: 2,
       reportsInserted: 5,
     });
@@ -83,6 +90,7 @@ describe('database PostGIS config & initial seeder', () => {
     const secondRun = await seedDatabase(mockDataSource);
     expect(secondRun).toEqual({
       userCreated: false,
+      adminCreated: false,
       hazardZonesInserted: 0,
       reportsInserted: 0,
     });

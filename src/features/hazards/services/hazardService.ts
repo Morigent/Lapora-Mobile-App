@@ -28,6 +28,38 @@ async function readZones(): Promise<HazardZone[]> {
 }
 
 export async function listHazardZones(): Promise<HazardZone[]> {
+  const apiUrl = process.env.EXPO_PUBLIC_API_URL?.trim().replace(/\/+$/, '');
+  if (apiUrl) {
+    try {
+      const res = await fetch(`${apiUrl}/api/hazard-zones`);
+      if (res.ok) {
+        const body = (await res.json()) as {
+          data?: {
+            id: string;
+            name: string;
+            alert_title?: string;
+            hazard_type?: string;
+            radius_meters: number;
+            center_lat: number | string;
+            center_lng: number | string;
+          }[];
+        };
+        if (Array.isArray(body.data)) {
+          const mapped: HazardZone[] = body.data.map((z) => ({
+            id: z.id,
+            name: z.name,
+            kind: z.alert_title || z.hazard_type || 'Zona rawan',
+            radiusM: Number(z.radius_meters),
+            center: { latitude: Number(z.center_lat), longitude: Number(z.center_lng) },
+          }));
+          await writeJson(STORAGE_KEYS.hazardZones, mapped);
+          return mapped;
+        }
+      }
+    } catch {
+      // Fallback to local cache when offline
+    }
+  }
   return readZones();
 }
 

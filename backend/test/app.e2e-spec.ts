@@ -7,6 +7,7 @@ import { App } from 'supertest/types';
 import { DataSource } from 'typeorm';
 import { AppController } from '../src/app.controller';
 import { AppService } from '../src/app.service';
+import { signJwt } from '../src/auth/auth.crypto';
 import { AuthModule } from '../src/auth/auth.module';
 import {
   Report,
@@ -255,10 +256,22 @@ describe('Civic Pulse API (e2e)', () => {
       .set('Authorization', `Bearer ${token}`)
       .expect(200);
 
-    // 7. Update status -> 200 and logged
-    const patched = await request(server)
+    // 7. RBAC: CITIZEN gets 403 on status update, ADMIN gets 200 and logged
+    await request(server)
       .patch(`/api/reports/${reportId}/status`)
       .set('Authorization', `Bearer ${token}`)
+      .send({ status: ReportStatus.UNDER_REVIEW, notes: 'Warga coba ubah' })
+      .expect(403);
+
+    const adminToken = signJwt({
+      sub: '00000000-0000-4000-8000-999999999999',
+      email: 'admin@lapora.id',
+      role: UserRole.ADMIN,
+    });
+
+    const patched = await request(server)
+      .patch(`/api/reports/${reportId}/status`)
+      .set('Authorization', `Bearer ${adminToken}`)
       .send({ status: ReportStatus.UNDER_REVIEW, notes: 'Sedang dicek' })
       .expect(200);
 

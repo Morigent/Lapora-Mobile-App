@@ -18,6 +18,8 @@ type Props = Omit<PressableProps, 'children'> & {
   haptic?: boolean;
 };
 
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
 export function PressableScale({ style, scaleTo = motion.pressScale, onPressIn, onPressOut, children, ...rest }: Props) {
   const [scale] = useState(() => new Animated.Value(1));
 
@@ -30,8 +32,9 @@ export function PressableScale({ style, scaleTo = motion.pressScale, onPressIn, 
   };
 
   return (
-    <Pressable
+    <AnimatedPressable
       {...rest}
+      style={[style, { transform: [{ scale }] }]}
       onPressIn={(event) => {
         animate(scaleTo, motion.pressMs * 0.6);
         onPressIn?.(event);
@@ -41,7 +44,7 @@ export function PressableScale({ style, scaleTo = motion.pressScale, onPressIn, 
         onPressOut?.(event);
       }}
     >
-      <Animated.View style={[style, { transform: [{ scale }] }]}>{children}</Animated.View>
-    </Pressable>
+      {children}
+    </AnimatedPressable>
   );
 }

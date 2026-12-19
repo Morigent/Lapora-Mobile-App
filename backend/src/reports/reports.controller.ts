@@ -35,6 +35,8 @@ import {
   type OptionalAuthenticatedRequest,
   OptionalJwtAuthGuard,
 } from '../auth/jwt.guard';
+import { Roles, RolesGuard } from '../auth/roles.guard';
+import { UserRole } from '../entities/enums';
 import { CreateReportDto } from './dto/create-report.dto';
 import { FilterReportsDto } from './dto/filter-reports.dto';
 import { UpdateReportStatusDto } from './dto/update-report-status.dto';
@@ -111,6 +113,7 @@ export class ReportsController {
     const reports = await this.reportsService.findReports(
       filterDto,
       req.user?.id,
+      req.user?.role,
     );
     return {
       statusCode: 200,
@@ -145,7 +148,7 @@ export class ReportsController {
   streamReports(
     @Req() req: OptionalAuthenticatedRequest,
   ): Observable<MessageEvent> {
-    return this.reportsEvents.streamFor(req.user?.id);
+    return this.reportsEvents.streamFor(req.user?.id, req.user?.role);
   }
 
   @Get(':id')
@@ -176,15 +179,21 @@ export class ReportsController {
   }
 
   @Patch(':id/status')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.OFFICER, UserRole.ADMIN)
   @ApiBearerAuth()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Perbarui status penanganan laporan dan catat ke report_status_logs',
+    summary:
+      'Perbarui status penanganan laporan dan catat ke report_status_logs (OFFICER/ADMIN)',
   })
   @ApiParam({ name: 'id', description: 'UUID laporan' })
   @ApiBody({ type: UpdateReportStatusDto })
   @ApiResponse({ status: 200, description: 'Status laporan diperbarui.' })
+  @ApiResponse({
+    status: 403,
+    description: 'Akses ditolak: hanya OFFICER atau ADMIN.',
+  })
   async updateReportStatus(
     @Req() req: AuthenticatedRequest,
     @Param('id', ParseUUIDPipe) id: string,

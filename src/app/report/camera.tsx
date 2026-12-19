@@ -16,12 +16,15 @@ import { border, radius, space } from '@/constants/design';
 import { useReportCamera } from '@/features/camera/hooks/useReportCamera';
 import { useLocationTracking } from '@/features/location/hooks/useLocationTracking';
 import { useTheme } from '@/hooks/use-theme';
+import { useAuthStore } from '@/stores/authStore';
 import { useCameraStore } from '@/stores/cameraStore';
 import { formatAccuracy } from '@/utils/geo';
 
 export default function CameraScreen() {
   const { colors } = useTheme();
   const router = useRouter();
+  const role = useAuthStore((state) => state.profile?.role);
+  const isModerator = role === 'ADMIN' || role === 'OFFICER';
   const insets = useSafeAreaInsets();
   const { cameraRef, permission, openPermission, capture, busy } = useReportCamera();
   const setLocationFailure = useCameraStore((state) => state.setLocationFailure);
@@ -31,9 +34,15 @@ export default function CameraScreen() {
   const [clock, setClock] = useState(() => new Date());
 
   useEffect(() => {
+    if (isModerator) router.replace('/(tabs)/home');
+  }, [isModerator, router]);
+
+  useEffect(() => {
     const timer = setInterval(() => setClock(new Date()), 1000);
     return () => clearInterval(timer);
   }, []);
+
+  if (isModerator) return null;
 
   const shoot = async () => {
     setError(null);
