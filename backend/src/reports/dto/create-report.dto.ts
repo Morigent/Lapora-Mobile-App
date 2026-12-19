@@ -9,6 +9,10 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Max,
+  MaxLength,
+  Min,
+  MinLength,
 } from 'class-validator';
 import { ReportCategory, SeverityLevel } from '../../entities/enums';
 
@@ -35,7 +39,8 @@ export class CreateReportDto {
       'Aspal jalan retak sedalam 30 cm setelah hujan lebat, sangat membahayakan pengendara roda dua.',
   })
   @IsString()
-  @IsNotEmpty()
+  @MinLength(20)
+  @MaxLength(1000)
   description: string;
 
   @ApiProperty({
@@ -57,20 +62,24 @@ export class CreateReportDto {
   severity: SeverityLevel;
 
   @ApiProperty({
-    description: 'Koordinat lintang (Latitude) lokasi laporan',
+    description: 'Koordinat lintang (Latitude) lokasi laporan (-90 s.d. 90)',
     example: -7.978645,
   })
   @Type(() => Number)
   @IsNumber()
+  @Min(-90)
+  @Max(90)
   @IsNotEmpty()
   latitude: number;
 
   @ApiProperty({
-    description: 'Koordinat bujur (Longitude) lokasi laporan',
+    description: 'Koordinat bujur (Longitude) lokasi laporan (-180 s.d. 180)',
     example: 112.631784,
   })
   @Type(() => Number)
   @IsNumber()
+  @Min(-180)
+  @Max(180)
   @IsNotEmpty()
   longitude: number;
 
@@ -81,6 +90,8 @@ export class CreateReportDto {
   @IsOptional()
   @Type(() => Number)
   @IsNumber()
+  @Min(0)
+  @Max(1000)
   gps_accuracy_meters?: number;
 
   @ApiPropertyOptional({
@@ -141,6 +152,7 @@ export class CreateReportDto {
     description:
       'Berkas foto asli dengan watermark tamper-proof (koordinat, timestamp, hash)',
   })
-  watermarked_image: any;
+  @IsOptional()
+  watermarked_image?: any;
 }
 

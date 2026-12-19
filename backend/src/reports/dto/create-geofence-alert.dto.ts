@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsEnum, IsNotEmpty, IsNumber, IsUUID } from 'class-validator';
+import { IsEnum, IsNotEmpty, IsNumber, IsUUID, Max, Min } from 'class-validator';
 import { GeofenceEventType } from '../../entities/enums';
 
 export class CreateGeofenceAlertDto {
@@ -27,6 +27,8 @@ export class CreateGeofenceAlertDto {
   })
   @Type(() => Number)
   @IsNumber()
+  @Min(-90)
+  @Max(90)
   @IsNotEmpty()
   detected_lat: number;
 
@@ -36,6 +38,8 @@ export class CreateGeofenceAlertDto {
   })
   @Type(() => Number)
   @IsNumber()
+  @Min(-180)
+  @Max(180)
   @IsNotEmpty()
   detected_lng: number;
 
@@ -45,6 +49,7 @@ export class CreateGeofenceAlertDto {
   })
   @Type(() => Number)
   @IsNumber()
+  @Min(0)
   @IsNotEmpty()
   distance_to_center_meters: number;
 }

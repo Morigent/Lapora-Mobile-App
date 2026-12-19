@@ -1,6 +1,14 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
-import { IsArray, IsEnum, IsNumber, IsOptional, IsString } from 'class-validator';
+import {
+  IsArray,
+  IsEnum,
+  IsNumber,
+  IsOptional,
+  IsString,
+  Max,
+  Min,
+} from 'class-validator';
 import {
   ReportCategory,
   ReportStatus,
@@ -88,6 +96,8 @@ export class FilterReportsDto {
   @IsOptional()
   @Type(() => Number)
   @IsNumber()
+  @Min(-90)
+  @Max(90)
   lat?: number;
 
   @ApiPropertyOptional({
@@ -97,6 +107,8 @@ export class FilterReportsDto {
   @IsOptional()
   @Type(() => Number)
   @IsNumber()
+  @Min(-180)
+  @Max(180)
   lng?: number;
 
   @ApiPropertyOptional({
@@ -108,6 +120,8 @@ export class FilterReportsDto {
   @IsOptional()
   @Type(() => Number)
   @IsNumber()
+  @Min(50)
+  @Max(100_000)
   radius_meters?: number = 5000;
 
   @ApiPropertyOptional({
@@ -117,6 +131,8 @@ export class FilterReportsDto {
   @IsOptional()
   @Type(() => Number)
   @IsNumber()
+  @Min(1)
+  @Max(365)
   windowDays?: number;
 }
 

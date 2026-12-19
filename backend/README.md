@@ -75,9 +75,9 @@ npm run start:dev
 
 ### Tahap 5 — Audit Keamanan, Error Handling & Automated Testing *(Mendukung P13 & P14)*
 **Branch:** `test/be-unit-and-e2e`
-- [ ] Validasi batas koordinat (`-90..90`, `-180..180`), ukuran maksimum foto (`8 MB`), rate limiting, dan isolasi laporan privat.
-- [ ] Tulis unit test untuk `AuthService` dan `ReportsService` (idempotency & filter privasi).
-- [ ] Lengkapi e2e test di `test/app.e2e-spec.ts` (`register → login → create report → get reports`).
+- [x] Validasi batas koordinat (`-90..90`, `-180..180`), radius (`50..100000 m`), deskripsi (`20..1000` karakter), ukuran maksimum foto (`8 MB`), rate limiting, dan isolasi laporan privat.
+- [x] Unit test untuk `AuthService`, `ReportsService`, `ReportsEventsService`, dan `seedDatabase` (idempotency & filter privasi).
+- [x] HTTP e2e test di `test/app.e2e-spec.ts` (`register → login → /me → validasi koordinat → create private report → isolasi privasi → update status`).
 
 ### Tahap 6 — Deployment Publik & Integrasi Final ke Mobile APK *(Mendukung P14 EAS Build & P15 Demo)*
 **Branch:** `chore/be-deployment`
