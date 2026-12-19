@@ -40,6 +40,12 @@ export class User {
   })
   role: UserRole;
 
+  @Column({ type: 'boolean', default: true })
+  is_public: boolean;
+
+  @Column({ type: 'boolean', default: true })
+  notify_on_status: boolean;
+
   @Column({ type: 'text', nullable: true })
   fcm_token: string | null;
 

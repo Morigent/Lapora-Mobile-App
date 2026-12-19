@@ -52,9 +52,9 @@ npm run start:dev
 
 ### Tahap 2 — Modul Autentikasi & JWT *(Mendukung P10: Secure Storage)*
 **Branch:** `feat/be-auth-jwt`
-- [ ] Buat modul `src/auth/` (`auth.module.ts`, `auth.service.ts`, `auth.controller.ts`, `jwt.guard.ts`).
-- [ ] Hash password pengguna (`bcrypt` / `argon2`) ke kolom `password_hash` di `src/entities/user.entity.ts`.
-- [ ] Sediakan endpoint:
+- [x] Buat modul `src/auth/` (`auth.module.ts`, `auth.service.ts`, `auth.controller.ts`, `jwt.guard.ts`, `auth.crypto.ts`).
+- [x] Hash password pengguna (`scrypt` via `node:crypto` + `timingSafeEqual`) ke kolom `password_hash` di `src/entities/user.entity.ts`.
+- [x] Sediakan endpoint:
   - `POST /api/auth/register` & `POST /api/auth/login` (mengembalikan `{ token, profile }` untuk disimpan di `expo-secure-store` aplikasi mobile)
   - `GET /api/auth/me` & `PATCH /api/auth/preferences` (`isPublic`, `notifyOnStatus`)
 
