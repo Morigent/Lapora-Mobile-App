@@ -42,6 +42,18 @@ export const STATUS_META: Record<
     icon: 'bolt',
     description: 'Perbaikan sedang berjalan.',
   },
+  pending_confirmation: {
+    label: 'Menunggu Konfirmasi',
+    short: 'Konfirmasi',
+    icon: 'clock',
+    description: 'Teknisi mengajukan selesai. Menunggu konfirmasi admin.',
+  },
+  pending_rejection: {
+    label: 'Ajuan Tidak Valid',
+    short: 'Tidak Valid?',
+    icon: 'alert',
+    description: 'Teknisi melaporkan tidak valid. Menunggu keputusan admin.',
+  },
   resolved: {
     label: 'Selesai',
     short: 'Selesai',
@@ -67,6 +79,8 @@ export const STATUS_FILTERS: ReportStatus[] = [
   'submitted',
   'under_review',
   'in_progress',
+  'pending_confirmation',
+  'pending_rejection',
   'resolved',
   'rejected',
   'draft',

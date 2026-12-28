@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
 import type { Express } from 'express';
@@ -142,6 +143,10 @@ describe('ReportsService', () => {
     expect(retry.idempotency_status).toBe('DUPLICATE_RETURNED');
     expect(reports).toHaveLength(1);
     expect(logs).toHaveLength(1);
+
+    await expect(service.createReport('user-2', dto, fakeFile)).rejects.toThrow(
+      ConflictException,
+    );
   });
 
   it('rejects missing or non-image uploads', async () => {
@@ -261,14 +266,26 @@ describe('ReportsService', () => {
     const byOfficer = await service.findReportById('rpt-priv', 'officer-1', UserRole.OFFICER);
     expect(byOfficer.id).toBe('rpt-priv');
 
-    const statusResult = await service.updateReportStatus('rpt-priv', 'officer-1', {
-      status: ReportStatus.UNDER_REVIEW,
-      notes: 'Sedang dicek',
-    });
-    expect(statusResult.report.status).toBe(ReportStatus.UNDER_REVIEW);
+    await expect(
+      service.updateReportStatus('rpt-priv', 'officer-1', UserRole.OFFICER, {
+        status: ReportStatus.RESOLVED,
+        notes: 'Langsung selesai',
+      }),
+    ).rejects.toThrow(ForbiddenException);
+
+    const statusResult = await service.updateReportStatus(
+      'rpt-priv',
+      'officer-1',
+      UserRole.OFFICER,
+      {
+        status: ReportStatus.PENDING_CONFIRMATION,
+        notes: 'Perbaikan selesai, mohon konfirmasi admin',
+      },
+    );
+    expect(statusResult.report.status).toBe(ReportStatus.PENDING_CONFIRMATION);
     expect(logs).toHaveLength(1);
     expect(logs[0].previous_status).toBe(ReportStatus.SUBMITTED);
-    expect(logs[0].new_status).toBe(ReportStatus.UNDER_REVIEW);
+    expect(logs[0].new_status).toBe(ReportStatus.PENDING_CONFIRMATION);
 
     const up = await service.upvoteReport('rpt-priv', 'owner-1');
     expect(up.new_total_upvotes).toBe(1);

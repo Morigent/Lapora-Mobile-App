@@ -26,4 +26,12 @@ export class UpdateReportStatusDto {
   @IsOptional()
   @IsString()
   resolution_image_url?: string;
+
+  @ApiPropertyOptional({
+    type: 'string',
+    format: 'binary',
+    description: 'Unggahan foto bukti lapangan dari Teknisi atau Admin (opsional)',
+  })
+  @IsOptional()
+  resolution_image?: any;
 }

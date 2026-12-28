@@ -5,6 +5,7 @@ import {
   BadGatewayException,
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Inject,
   Injectable,
   NotFoundException,
@@ -46,7 +47,7 @@ export class ReportsService {
 
   private async saveEvidenceFile(
     file: Express.Multer.File | undefined,
-    clientUuid: string,
+    fileStem: string,
   ): Promise<{ url: string; sha256: string }> {
     if (!file || !file.buffer?.length) {
       throw new BadRequestException(
@@ -64,7 +65,7 @@ export class ReportsService {
 
     const rawExt = extname(file.originalname || '').toLowerCase();
     const ext = ALLOWED_EXTS.has(rawExt) ? rawExt : '.jpg';
-    const filename = `report-${clientUuid}${ext}`;
+    const filename = `${fileStem}${ext}`;
     const sha256 = createHash('sha256').update(file.buffer).digest('hex');
 
     const rawSupabaseUrl = process.env.SUPABASE_URL?.trim();
@@ -116,13 +117,21 @@ export class ReportsService {
       where: { client_uuid: dto.client_uuid },
     });
     if (existing) {
+      if (existing.reporter_id !== reporterId) {
+        throw new ConflictException(
+          'client_uuid sudah digunakan oleh laporan lain.',
+        );
+      }
       return {
         idempotency_status: 'DUPLICATE_RETURNED' as const,
         report: existing,
       };
     }
 
-    const savedMedia = await this.saveEvidenceFile(file, dto.client_uuid);
+    const savedMedia = await this.saveEvidenceFile(
+      file,
+      `report-${dto.client_uuid}`,
+    );
 
     const saved = await reportRepo.save(
       reportRepo.create({
@@ -274,8 +283,30 @@ export class ReportsService {
   async updateReportStatus(
     id: string,
     actorId: string,
+    actorRole: UserRole,
     dto: UpdateReportStatusDto,
+    file?: Express.Multer.File,
   ) {
+    const officerAllowed = new Set<ReportStatus>([
+      ReportStatus.IN_PROGRESS,
+      ReportStatus.PENDING_CONFIRMATION,
+      ReportStatus.PENDING_REJECTION,
+    ]);
+    if (actorRole === UserRole.OFFICER && !officerAllowed.has(dto.status)) {
+      throw new ForbiddenException(
+        'Teknisi hanya dapat mengubah status ke Ditangani, Ajukan Selesai, atau Ajukan Tidak Valid. Keputusan akhir ada di Admin.',
+      );
+    }
+
+    const needsNotes =
+      dto.status === ReportStatus.PENDING_CONFIRMATION ||
+      dto.status === ReportStatus.PENDING_REJECTION;
+    if (needsNotes && (!dto.notes || dto.notes.trim().length < 5)) {
+      throw new BadRequestException(
+        'Catatan laporan lapangan minimal 5 karakter wajib diisi untuk konfirmasi Admin.',
+      );
+    }
+
     const ds = this.requireDataSource();
     const reportRepo = ds.getRepository(Report);
     const logRepo = ds.getRepository(ReportStatusLog);
@@ -283,6 +314,15 @@ export class ReportsService {
     const report = await reportRepo.findOne({ where: { id } });
     if (!report) {
       throw new NotFoundException('Laporan tidak ditemukan.');
+    }
+
+    let resolutionImageUrl = dto.resolution_image_url?.trim() || null;
+    if (file?.buffer?.length) {
+      const uploaded = await this.saveEvidenceFile(
+        file,
+        `resolution-${report.id}-${Date.now()}`,
+      );
+      resolutionImageUrl = uploaded.url;
     }
 
     const previousStatus = report.status;
@@ -296,7 +336,7 @@ export class ReportsService {
         previous_status: previousStatus,
         new_status: dto.status,
         notes: dto.notes?.trim() || null,
-        resolution_image_url: dto.resolution_image_url?.trim() || null,
+        resolution_image_url: resolutionImageUrl,
       }),
     );
 

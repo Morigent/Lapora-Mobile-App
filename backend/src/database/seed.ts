@@ -46,6 +46,23 @@ export async function ensurePostgisExtension(databaseUrl: string): Promise<void>
   await bootstrapSource.initialize();
   try {
     await bootstrapSource.query('CREATE EXTENSION IF NOT EXISTS postgis;');
+    await bootstrapSource.query(`
+      DO $$
+      DECLARE
+        enum_name text;
+      BEGIN
+        FOREACH enum_name IN ARRAY ARRAY[
+          'reports_status_enum',
+          'report_status_logs_previous_status_enum',
+          'report_status_logs_new_status_enum'
+        ] LOOP
+          IF EXISTS (SELECT 1 FROM pg_type WHERE typname = enum_name) THEN
+            EXECUTE format('ALTER TYPE %I ADD VALUE IF NOT EXISTS %L', enum_name, 'pending_confirmation');
+            EXECUTE format('ALTER TYPE %I ADD VALUE IF NOT EXISTS %L', enum_name, 'pending_rejection');
+          END IF;
+        END LOOP;
+      END $$;
+    `);
   } finally {
     await bootstrapSource.destroy();
   }
@@ -54,12 +71,14 @@ export async function ensurePostgisExtension(databaseUrl: string): Promise<void>
 export type SeedSummary = {
   userCreated: boolean;
   adminCreated: boolean;
+  officerCreated: boolean;
   hazardZonesInserted: number;
   reportsInserted: number;
 };
 
 const SEED_USER_EMAIL = 'rani@lapora.id';
 const SEED_ADMIN_EMAIL = 'admin@lapora.id';
+const SEED_OFFICER_EMAIL = 'teknisi@lapora.id';
 
 export async function seedDatabase(dataSource: DataSource): Promise<SeedSummary> {
   const userRepo = dataSource.getRepository(User);
@@ -105,6 +124,23 @@ export async function seedDatabase(dataSource: DataSource): Promise<SeedSummary>
       }),
     );
     adminCreated = true;
+  }
+
+  let demoOfficer = await userRepo.findOne({ where: { email: SEED_OFFICER_EMAIL } });
+  let officerCreated = false;
+  if (!demoOfficer) {
+    demoOfficer = await userRepo.save(
+      userRepo.create({
+        name: 'Teknisi Lapangan',
+        email: SEED_OFFICER_EMAIL,
+        phone: '081100000002',
+        password_hash: await hashPassword('teknisi123'),
+        role: UserRole.OFFICER,
+        is_public: false,
+        notify_on_status: true,
+      }),
+    );
+    officerCreated = true;
   }
 
   let hazardZonesInserted = 0;
@@ -260,7 +296,7 @@ export async function seedDatabase(dataSource: DataSource): Promise<SeedSummary>
     reportsInserted = sampleReports.length;
   }
 
-  return { userCreated, adminCreated, hazardZonesInserted, reportsInserted };
+  return { userCreated, adminCreated, officerCreated, hazardZonesInserted, reportsInserted };
 }
 
 @Injectable()

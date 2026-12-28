@@ -1,6 +1,7 @@
+import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Image, Modal, StyleSheet, View } from 'react-native';
 
 import { AppButton } from '@/components/common/AppButton';
 import { AppCard } from '@/components/common/AppCard';
@@ -30,10 +31,16 @@ import { formatCoordinates, formatShortStamp } from '@/utils/date';
 import { formatAccuracy, formatDistance, haversineMeters } from '@/utils/geo';
 
 const ADMIN_STATUS_OPTIONS: { value: ReportStatus; label: string }[] = [
-  { value: 'under_review', label: 'Ditinjau' },
-  { value: 'in_progress', label: 'Diproses' },
-  { value: 'resolved', label: 'Selesai' },
-  { value: 'rejected', label: 'Ditolak' },
+  { value: 'under_review', label: 'Teruskan Teknisi' },
+  { value: 'in_progress', label: 'Minta Revisi' },
+  { value: 'resolved', label: 'Konfirmasi Selesai' },
+  { value: 'rejected', label: 'Tolak Laporan' },
+];
+
+const OFFICER_STATUS_OPTIONS: { value: ReportStatus; label: string }[] = [
+  { value: 'in_progress', label: 'Sedang Dikerjakan' },
+  { value: 'pending_confirmation', label: 'Ajukan Selesai' },
+  { value: 'pending_rejection', label: 'Laporkan Tidak Valid' },
 ];
 
 /** Design screen 14. */
@@ -43,15 +50,25 @@ export default function ReportDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const profile = useAuthStore((state) => state.profile);
   const viewerId = profile?.id ?? null;
-  const canModerate = profile?.role === 'ADMIN' || profile?.role === 'OFFICER';
+  const isOfficer = profile?.role === 'OFFICER';
+  const isAdmin = profile?.role === 'ADMIN';
+  const canModerate = isAdmin || isOfficer;
+  const statusOptions = isOfficer ? OFFICER_STATUS_OPTIONS : ADMIN_STATUS_OPTIONS;
   const { point } = useLocationTracking();
   const [report, setReport] = useState<Report | null>(null);
   const [events, setEvents] = useState<StatusEvent[]>([]);
   const [loading, setLoading] = useState(true);
-  const [nextStatus, setNextStatus] = useState<ReportStatus>('under_review');
+  const [nextStatus, setNextStatus] = useState<ReportStatus>(
+    isOfficer ? 'in_progress' : 'under_review',
+  );
   const [adminNotes, setAdminNotes] = useState('');
+  const [proofPhotoUri, setProofPhotoUri] = useState<string | null>(null);
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [capturing, setCapturing] = useState(false);
   const [savingStatus, setSavingStatus] = useState(false);
   const [adminFeedback, setAdminFeedback] = useState<string | null>(null);
+  const [permission, requestPermission] = useCameraPermissions();
+  const cameraRef = useRef<CameraView>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -60,7 +77,17 @@ export default function ReportDetailScreen() {
       if (cancelled) return;
       setReport(found);
       if (found) {
-        setNextStatus(found.status === 'submitted' ? 'under_review' : found.status);
+        if (isOfficer) {
+          setNextStatus(
+            found.status === 'in_progress' ? 'pending_confirmation' : 'in_progress',
+          );
+        } else if (found.status === 'pending_confirmation') {
+          setNextStatus('resolved');
+        } else if (found.status === 'pending_rejection') {
+          setNextStatus('rejected');
+        } else {
+          setNextStatus(found.status === 'submitted' ? 'under_review' : found.status);
+        }
         setEvents((await loadReportStatusHistory(found.id)) as StatusEvent[]);
       }
       setLoading(false);
@@ -68,13 +95,53 @@ export default function ReportDetailScreen() {
     return () => {
       cancelled = true;
     };
-  }, [id, viewerId]);
+  }, [id, viewerId, isOfficer]);
+
+  const openProofCamera = async () => {
+    setAdminFeedback(null);
+    if (!permission?.granted) {
+      const granted = await requestPermission();
+      if (!granted.granted) {
+        setAdminFeedback('Izin kamera diperlukan untuk melampirkan foto bukti.');
+        return;
+      }
+    }
+    setCameraOpen(true);
+  };
+
+  const snapProofPhoto = async () => {
+    if (!cameraRef.current || capturing) return;
+    setCapturing(true);
+    try {
+      const pic = await cameraRef.current.takePictureAsync({ quality: 0.72 });
+      if (pic?.uri) {
+        setProofPhotoUri(pic.uri);
+        setCameraOpen(false);
+      }
+    } catch {
+      setAdminFeedback('Gagal mengambil foto bukti. Coba lagi.');
+    } finally {
+      setCapturing(false);
+    }
+  };
 
   const submitStatusUpdate = async () => {
     if (!report) return;
+    if (
+      (nextStatus === 'pending_confirmation' || nextStatus === 'pending_rejection') &&
+      adminNotes.trim().length < 5
+    ) {
+      setAdminFeedback('Tulis catatan laporan lapangan minimal 5 karakter untuk Admin.');
+      return;
+    }
     setSavingStatus(true);
     setAdminFeedback(null);
-    const result = await updateReportStatusRemote(report.id, nextStatus, adminNotes);
+    const result = await updateReportStatusRemote(
+      report.id,
+      nextStatus,
+      adminNotes,
+      proofPhotoUri,
+    );
     setSavingStatus(false);
     if (!result.ok) {
       setAdminFeedback(result.message);
@@ -82,7 +149,12 @@ export default function ReportDetailScreen() {
     }
     setReport(result.report);
     setAdminNotes('');
-    setAdminFeedback('Status laporan berhasil diperbarui.');
+    setProofPhotoUri(null);
+    setAdminFeedback(
+      isOfficer
+        ? 'Laporan tugas berhasil dikirim ke Admin.'
+        : 'Status laporan berhasil diperbarui.',
+    );
     setEvents((await loadReportStatusHistory(report.id)) as StatusEvent[]);
   };
 
@@ -174,10 +246,10 @@ export default function ReportDetailScreen() {
         <AppCard padding={16} shadow={false} background={colors.paper2}>
           <View style={styles.adminPanel}>
             <AppText variant="label" color="ink3">
-              PANEL VERIFIKASI ADMIN
+              {isOfficer ? 'PANEL LAPORAN TEKNISI' : 'PANEL VERIFIKASI ADMIN'}
             </AppText>
             <View style={styles.adminChips}>
-              {ADMIN_STATUS_OPTIONS.map((opt) => (
+              {statusOptions.map((opt) => (
                 <AppChip
                   key={opt.value}
                   label={opt.label}
@@ -188,19 +260,51 @@ export default function ReportDetailScreen() {
               ))}
             </View>
             <TextField
-              label="Catatan petugas (opsional)"
+              label={isOfficer ? 'Laporan lapangan untuk Admin' : 'Catatan admin / verifikasi'}
               value={adminNotes}
               onChangeText={setAdminNotes}
-              placeholder="Misal: Tim lapangan sedang meninjau lokasi..."
+              placeholder={
+                isOfficer
+                  ? 'Jelaskan hasil pekerjaan atau alasan laporan tidak valid...'
+                  : 'Misal: Dikonfirmasi selesai sesuai foto bukti teknisi...'
+              }
               multiline
             />
+            {proofPhotoUri ? (
+              <View style={styles.proofWrap}>
+                <Image source={{ uri: proofPhotoUri }} style={styles.proofPreview} resizeMode="cover" />
+                <View style={styles.proofActions}>
+                  <AppButton
+                    label="Foto ulang"
+                    variant="outline"
+                    size="small"
+                    icon="camera"
+                    onPress={openProofCamera}
+                  />
+                  <AppButton
+                    label="Hapus foto"
+                    variant="ghost"
+                    size="small"
+                    onPress={() => setProofPhotoUri(null)}
+                  />
+                </View>
+              </View>
+            ) : (
+              <AppButton
+                label="Ambil Foto Bukti (Opsional)"
+                variant="outline"
+                size="small"
+                icon="camera"
+                onPress={openProofCamera}
+              />
+            )}
             {adminFeedback ? (
               <AppText variant="bodySmall" color="accent">
                 {adminFeedback}
               </AppText>
             ) : null}
             <AppButton
-              label="Simpan Status"
+              label={isOfficer ? 'Kirim Laporan ke Admin' : 'Simpan Status'}
               icon="check"
               loading={savingStatus}
               onPress={submitStatusUpdate}
@@ -208,6 +312,16 @@ export default function ReportDetailScreen() {
           </View>
         </AppCard>
       ) : null}
+
+      <Modal visible={cameraOpen} animationType="slide" onRequestClose={() => setCameraOpen(false)}>
+        <View style={styles.modalCamera}>
+          <CameraView ref={cameraRef} style={StyleSheet.absoluteFill} facing="back" />
+          <View style={styles.modalControls}>
+            <AppButton label="Batal" variant="outline" onPress={() => setCameraOpen(false)} />
+            <AppButton label="Ambil Foto" icon="camera" loading={capturing} onPress={snapProofPhoto} />
+          </View>
+        </View>
+      </Modal>
 
       <View style={styles.actions}>
         <AppButton
@@ -265,4 +379,15 @@ const styles = StyleSheet.create({
   actions: { gap: space.sm },
   adminPanel: { gap: space.md },
   adminChips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
+  proofWrap: { gap: space.xs },
+  proofPreview: { width: '100%', height: 160, borderRadius: radius.tile - 4 },
+  proofActions: { flexDirection: 'row', gap: space.sm },
+  modalCamera: { flex: 1, backgroundColor: '#000000', justifyContent: 'flex-end' },
+  modalControls: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: space.md,
+    padding: space.lg,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+  },
 });

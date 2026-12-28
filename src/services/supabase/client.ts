@@ -5,17 +5,20 @@ import { Platform } from 'react-native';
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-const url = process.env.EXPO_PUBLIC_SUPABASE_URL ?? '';
+const apiUrl = process.env.EXPO_PUBLIC_API_URL?.trim() ?? '';
+const url = process.env.EXPO_PUBLIC_SUPABASE_URL?.trim() ?? '';
 const publishableKey =
   process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '';
 
-/** The app is fully usable offline. Remote only switches on when both env vars exist. */
-export const isRemoteConfigured = Boolean(url && publishableKey);
+const isSupabaseConfigured = Boolean(url && publishableKey);
+
+/** Remote is active when either the NestJS API URL or Supabase env vars are configured. */
+export const isRemoteConfigured = Boolean(apiUrl || isSupabaseConfigured);
 
 let client: SupabaseClient | null = null;
 
 export function getSupabase(): SupabaseClient | null {
-  if (!isRemoteConfigured) return null;
+  if (!isSupabaseConfigured) return null;
   if (!client) {
     client = createClient(url, publishableKey, {
       auth: {

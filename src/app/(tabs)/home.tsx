@@ -26,23 +26,40 @@ import { useAuthStore } from '@/stores/authStore';
 import { formatRelative } from '@/utils/date';
 import { formatDistance, haversineMeters } from '@/utils/geo';
 
-type AdminSection = 'laporan' | 'terverifikasi' | 'selesai' | 'ditolak';
+type ModeratorSection = { key: string; label: string; statuses: string[] };
 
-const ADMIN_SECTIONS: { key: AdminSection; label: string; statuses: string[] }[] = [
+const ADMIN_SECTIONS: ModeratorSection[] = [
   { key: 'laporan', label: 'Laporan', statuses: ['submitted'] },
-  { key: 'terverifikasi', label: 'Terverifikasi', statuses: ['under_review', 'in_progress'] },
+  {
+    key: 'terverifikasi',
+    label: 'Proses & Konfirmasi',
+    statuses: ['pending_confirmation', 'pending_rejection', 'under_review', 'in_progress'],
+  },
   { key: 'selesai', label: 'Selesai', statuses: ['resolved'] },
   { key: 'ditolak', label: 'Ditolak', statuses: ['rejected'] },
+];
+
+const OFFICER_SECTIONS: ModeratorSection[] = [
+  { key: 'perlu_dicek', label: 'Perlu Dicek', statuses: ['under_review'] },
+  { key: 'dikerjakan', label: 'Dikerjakan', statuses: ['in_progress'] },
+  {
+    key: 'menunggu_admin',
+    label: 'Menunggu Admin',
+    statuses: ['pending_confirmation', 'pending_rejection'],
+  },
+  { key: 'selesai', label: 'Selesai', statuses: ['resolved'] },
 ];
 
 export default function HomeScreen() {
   const { colors } = useTheme();
   const router = useRouter();
   const profile = useAuthStore((state) => state.profile);
-  const isModerator = profile?.role === 'ADMIN' || profile?.role === 'OFFICER';
+  const isOfficer = profile?.role === 'OFFICER';
+  const isModerator = profile?.role === 'ADMIN' || isOfficer;
   const { point } = useLocationTracking();
   const home = useHomeData(point);
-  const [adminTab, setAdminTab] = useState<AdminSection>('laporan');
+  const sections = isOfficer ? OFFICER_SECTIONS : ADMIN_SECTIONS;
+  const [adminTab, setAdminTab] = useState<string>(sections[0].key);
 
   useReportRealtime(Boolean(profile), home.reload);
 
@@ -73,7 +90,7 @@ export default function HomeScreen() {
   }
 
   const origin = point ?? { latitude: -7.7956, longitude: 110.3695 };
-  const adminGroups = ADMIN_SECTIONS.map((sec) => ({
+  const adminGroups = sections.map((sec) => ({
     ...sec,
     items: home.mine.filter((r) => sec.statuses.includes(r.status)),
   }));
