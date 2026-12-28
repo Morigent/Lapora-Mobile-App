@@ -81,6 +81,6 @@ npm run start:dev
 
 ### Tahap 6 — Deployment Publik & Integrasi Final ke Mobile APK *(Mendukung P14 EAS Build & P15 Demo)*
 **Branch:** `chore/be-deployment`
-- [ ] Deploy server NestJS + PostgreSQL/PostGIS ke URL HTTPS publik (Railway / Render / Fly.io) agar dapat diakses oleh APK hasil EAS Build di perangkat fisik.
-- [ ] Hubungkan variabel `EXPO_PUBLIC_API_URL` di aplikasi mobile ke endpoint server NestJS dan uji alur *end-to-end*.
+- [x] Deploy server NestJS + PostgreSQL/PostGIS ke URL HTTPS publik (`https://lapora-api.kopianom.my.id`, Docker di VPS via Cloudflare Tunnel) lengkap dengan `GET /api/health`.
+- [x] Hubungkan variabel `EXPO_PUBLIC_API_URL` di `.env` dan `eas.json` aplikasi mobile ke endpoint server NestJS (`https://lapora-api.kopianom.my.id`).
 - [ ] Dokumentasikan aspek keamanan, privasi pelapor (`is_public`), dan integritas bukti foto pada Laporan Audit Etika AIK.
