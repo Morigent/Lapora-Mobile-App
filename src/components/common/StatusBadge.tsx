@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { border, radius } from '@/constants/design';
@@ -15,7 +16,7 @@ type Props = {
   showIcon?: boolean;
 };
 
-export function StatusBadge({ status, compact = false, showIcon = true }: Props) {
+export const StatusBadge = memo(function StatusBadge({ status, compact = false, showIcon = true }: Props) {
   const { colors } = useTheme();
   const meta = STATUS_META[status];
   const hollow = status === 'draft' || status === 'rejected';
@@ -44,7 +45,7 @@ export function StatusBadge({ status, compact = false, showIcon = true }: Props)
       </AppText>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   badge: {

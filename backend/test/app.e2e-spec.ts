@@ -256,12 +256,33 @@ describe('Civic Pulse API (e2e)', () => {
       .set('Authorization', `Bearer ${token}`)
       .expect(200);
 
-    // 7. RBAC: CITIZEN gets 403 on status update, ADMIN gets 200 and logged
+    // 7. RBAC: CITIZEN gets 403, OFFICER cannot resolve directly (403) but can submit pending_confirmation (200), ADMIN finalizes resolved (200)
     await request(server)
       .patch(`/api/reports/${reportId}/status`)
       .set('Authorization', `Bearer ${token}`)
       .send({ status: ReportStatus.UNDER_REVIEW, notes: 'Warga coba ubah' })
       .expect(403);
+
+    const officerToken = signJwt({
+      sub: '00000000-0000-4000-8000-888888888888',
+      email: 'teknisi@lapora.id',
+      role: UserRole.OFFICER,
+    });
+
+    await request(server)
+      .patch(`/api/reports/${reportId}/status`)
+      .set('Authorization', `Bearer ${officerToken}`)
+      .send({ status: ReportStatus.RESOLVED, notes: 'Teknisi coba langsung selesai' })
+      .expect(403);
+
+    await request(server)
+      .patch(`/api/reports/${reportId}/status`)
+      .set('Authorization', `Bearer ${officerToken}`)
+      .send({
+        status: ReportStatus.PENDING_CONFIRMATION,
+        notes: 'Sudah ditambal rapi, mohon konfirmasi admin.',
+      })
+      .expect(200);
 
     const adminToken = signJwt({
       sub: '00000000-0000-4000-8000-999999999999',
@@ -272,11 +293,11 @@ describe('Civic Pulse API (e2e)', () => {
     const patched = await request(server)
       .patch(`/api/reports/${reportId}/status`)
       .set('Authorization', `Bearer ${adminToken}`)
-      .send({ status: ReportStatus.UNDER_REVIEW, notes: 'Sedang dicek' })
+      .send({ status: ReportStatus.RESOLVED, notes: 'Dikonfirmasi selesai oleh admin.' })
       .expect(200);
 
     expect((patched.body as { data: { status: string } }).data.status).toBe(
-      ReportStatus.UNDER_REVIEW,
+      ReportStatus.RESOLVED,
     );
   });
 });

@@ -1,14 +1,20 @@
-import { StyleSheet, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/common/AppText';
 import { Icon } from '@/components/common/Icon';
 import { STATUS_META } from '@/constants/reportMeta';
-import { space } from '@/constants/design';
+import { radius, space } from '@/constants/design';
 import { useTheme } from '@/hooks/use-theme';
 import { type ReportStatus } from '@/types/report';
 import { formatShortStamp } from '@/utils/date';
 
-export type StatusEvent = { id: string; status: ReportStatus; at: string; note?: string };
+export type StatusEvent = {
+  id: string;
+  status: ReportStatus;
+  at: string;
+  note?: string;
+  imageUrl?: string;
+};
 
 export function StatusTimeline({ events }: { events: StatusEvent[] }) {
   const { colors } = useTheme();
@@ -43,6 +49,13 @@ export function StatusTimeline({ events }: { events: StatusEvent[] }) {
                 {formatShortStamp(event.at)}
                 {event.note ? ` · ${event.note}` : ''}
               </AppText>
+              {event.imageUrl ? (
+                <Image
+                  source={{ uri: event.imageUrl }}
+                  style={[styles.photo, { borderColor: colors.paper3 }]}
+                  resizeMode="cover"
+                />
+              ) : null}
             </View>
           </View>
         );
@@ -64,5 +77,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   line: { flex: 1, borderLeftWidth: 1.4, borderStyle: 'dashed', marginVertical: 2 },
-  body: { flex: 1, paddingBottom: space.md, gap: 1 },
+  body: { flex: 1, paddingBottom: space.md, gap: 4 },
+  photo: { width: '100%', height: 150, borderRadius: radius.tile - 4, borderWidth: 1, marginTop: 4 },
 });

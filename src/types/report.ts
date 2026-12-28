@@ -1,6 +1,14 @@
 import { type IconName } from '@/components/common/Icon';
 
-export type ReportStatus = 'draft' | 'submitted' | 'under_review' | 'in_progress' | 'resolved' | 'rejected';
+export type ReportStatus =
+  | 'draft'
+  | 'submitted'
+  | 'under_review'
+  | 'in_progress'
+  | 'pending_confirmation'
+  | 'pending_rejection'
+  | 'resolved'
+  | 'rejected';
 
 export type HazardLevel = 'low' | 'medium' | 'high';
 

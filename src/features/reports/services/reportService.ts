@@ -35,6 +35,7 @@ type BackendStatusLog = {
   new_status: ReportStatus;
   created_at: string;
   notes?: string | null;
+  resolution_image_url?: string | null;
 };
 
 type BackendReport = {
@@ -433,7 +434,7 @@ export async function loadReportDetail(
 
 export async function loadReportStatusHistory(
   id: string,
-): Promise<{ id: string; status: ReportStatus; at: string; note?: string }[]> {
+): Promise<{ id: string; status: ReportStatus; at: string; note?: string; imageUrl?: string }[]> {
   const apiUrl = getApiBaseUrl();
   if (apiUrl) {
     try {
@@ -444,12 +445,21 @@ export async function loadReportStatusHistory(
       if (res.ok) {
         const body = (await res.json()) as { data?: BackendReport };
         if (Array.isArray(body.data?.status_logs)) {
-          return body.data.status_logs.map((log) => ({
-            id: log.id,
-            status: log.new_status,
-            at: log.created_at,
-            note: log.notes ?? undefined,
-          }));
+          return body.data.status_logs.map((log) => {
+            const rawImg = log.resolution_image_url ?? '';
+            const imageUrl = rawImg
+              ? rawImg.startsWith('/')
+                ? `${apiUrl}${rawImg}`
+                : rawImg
+              : undefined;
+            return {
+              id: log.id,
+              status: log.new_status,
+              at: log.created_at,
+              note: log.notes ?? undefined,
+              imageUrl,
+            };
+          });
         }
       }
     } catch {
@@ -463,6 +473,7 @@ export async function updateReportStatusRemote(
   id: string,
   status: ReportStatus,
   notes?: string,
+  photoUri?: string | null,
 ): Promise<{ ok: true; report: Report } | { ok: false; message: string }> {
   const apiUrl = getApiBaseUrl();
   if (!apiUrl) {
@@ -470,17 +481,37 @@ export async function updateReportStatusRemote(
   }
   const token = await getSessionToken();
   if (!token) {
-    return { ok: false, message: 'Sesi admin tidak ditemukan. Masuk ulang.' };
+    return { ok: false, message: 'Sesi login tidak ditemukan. Masuk ulang.' };
   }
   try {
-    const res = await fetch(`${apiUrl}/api/reports/${encodeURIComponent(id)}/status`, {
-      method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({ status, notes: notes?.trim() || undefined }),
-    });
+    let requestInit: RequestInit;
+    if (photoUri) {
+      const form = new FormData();
+      form.append('status', status);
+      if (notes?.trim()) form.append('notes', notes.trim());
+      if (Platform.OS === 'web') {
+        const blob = await (await fetch(photoUri)).blob();
+        form.append('resolution_image', blob, 'resolution.jpg');
+      } else {
+        form.append('resolution_image', new File(photoUri) as unknown as Blob, 'resolution.jpg');
+      }
+      requestInit = {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer ${token}` },
+        body: form,
+      };
+    } else {
+      requestInit = {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ status, notes: notes?.trim() || undefined }),
+      };
+    }
+
+    const res = await fetch(`${apiUrl}/api/reports/${encodeURIComponent(id)}/status`, requestInit);
     const body = (await res.json().catch(() => null)) as {
       data?: BackendReport;
       message?: string | string[];

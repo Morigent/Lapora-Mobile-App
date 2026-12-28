@@ -59,6 +59,9 @@ export const useReportStore = create<ReportState>((set, get) => ({
       });
     } else {
       set({ phase: 'failed', error: result.error, attemptedAt: Date.now() });
+      if (!get().draft) {
+        await get().saveCurrentAsDraft();
+      }
     }
     return result;
   },

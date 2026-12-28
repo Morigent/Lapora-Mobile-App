@@ -23,6 +23,8 @@ export enum ReportStatus {
   SUBMITTED = 'submitted',
   UNDER_REVIEW = 'under_review',
   IN_PROGRESS = 'in_progress',
+  PENDING_CONFIRMATION = 'pending_confirmation',
+  PENDING_REJECTION = 'pending_rejection',
   RESOLVED = 'resolved',
   REJECTED = 'rejected',
 }

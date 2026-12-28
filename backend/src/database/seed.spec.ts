@@ -72,6 +72,7 @@ describe('database PostGIS config & initial seeder', () => {
     expect(firstRun).toEqual({
       userCreated: true,
       adminCreated: true,
+      officerCreated: true,
       hazardZonesInserted: 2,
       reportsInserted: 5,
     });
@@ -91,6 +92,7 @@ describe('database PostGIS config & initial seeder', () => {
     expect(secondRun).toEqual({
       userCreated: false,
       adminCreated: false,
+      officerCreated: false,
       hazardZonesInserted: 0,
       reportsInserted: 0,
     });

@@ -183,26 +183,35 @@ export class ReportsController {
   @Roles(UserRole.OFFICER, UserRole.ADMIN)
   @ApiBearerAuth()
   @HttpCode(HttpStatus.OK)
+  @UseInterceptors(
+    FileInterceptor('resolution_image', {
+      limits: { fileSize: 8 * 1024 * 1024 },
+    }),
+  )
+  @ApiConsumes('multipart/form-data', 'application/json')
   @ApiOperation({
     summary:
-      'Perbarui status penanganan laporan dan catat ke report_status_logs (OFFICER/ADMIN)',
+      'Perbarui status penanganan laporan + opsional foto bukti lapangan (OFFICER/ADMIN)',
   })
   @ApiParam({ name: 'id', description: 'UUID laporan' })
   @ApiBody({ type: UpdateReportStatusDto })
   @ApiResponse({ status: 200, description: 'Status laporan diperbarui.' })
   @ApiResponse({
     status: 403,
-    description: 'Akses ditolak: hanya OFFICER atau ADMIN.',
+    description: 'Akses ditolak berdasarkan role (OFFICER tidak dapat finalisasi resolved/rejected).',
   })
   async updateReportStatus(
     @Req() req: AuthenticatedRequest,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateReportStatusDto,
+    @UploadedFile() file?: Express.Multer.File,
   ) {
     const result = await this.reportsService.updateReportStatus(
       id,
       req.user.id,
+      req.user.role,
       dto,
+      file,
     );
     return {
       statusCode: 200,

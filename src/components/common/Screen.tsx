@@ -1,4 +1,4 @@
-import { ScrollView, StyleSheet, View, type ViewStyle } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { layout } from '@/constants/design';
@@ -47,15 +47,20 @@ export function Screen({
   }
 
   return (
-    <ScrollView
-      style={[styles.fill, { backgroundColor: background ?? colors.paper }, style]}
-      contentContainerStyle={[{ paddingTop, paddingBottom, paddingHorizontal: gutter }, contentStyle]}
-      keyboardShouldPersistTaps="handled"
-      showsVerticalScrollIndicator={false}
-      refreshControl={refreshControl}
+    <KeyboardAvoidingView
+      style={[styles.fill, { backgroundColor: background ?? colors.paper }]}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
-      {children}
-    </ScrollView>
+      <ScrollView
+        style={[styles.fill, style]}
+        contentContainerStyle={[{ paddingTop, paddingBottom, paddingHorizontal: gutter }, contentStyle]}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        refreshControl={refreshControl}
+      >
+        {children}
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 

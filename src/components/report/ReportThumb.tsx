@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
@@ -8,7 +9,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { type Report } from '@/types/report';
 
 /** 64 px evidence tile: real photo when the row has one, hand-drawn map otherwise. */
-export function ReportThumb({ report, size = 64 }: { report: Report; size?: number }) {
+export const ReportThumb = memo(function ReportThumb({ report, size = 64 }: { report: Report; size?: number }) {
   const { colors } = useTheme();
   const category = REPORT_CATEGORIES.find((item) => item.id === report.categoryId);
 
@@ -41,7 +42,7 @@ export function ReportThumb({ report, size = 64 }: { report: Report; size?: numb
       </View>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   wrap: { borderWidth: 1.4, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },

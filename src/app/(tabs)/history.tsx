@@ -16,6 +16,7 @@ import { useReportFilters } from '@/features/reports/hooks/useReportFilters';
 import { readDraft } from '@/features/reports/services/reportService';
 import { useTheme } from '@/hooks/use-theme';
 import { isRemoteConfigured } from '@/services/supabase/client';
+import { useAuthStore } from '@/stores/authStore';
 import { useReportStore } from '@/stores/reportStore';
 import { type ReportStatus } from '@/types/report';
 import { formatDate } from '@/utils/date';
@@ -34,6 +35,7 @@ const STATUS_CHIPS: ChipDef[] = [
 export default function HistoryScreen() {
   const { colors } = useTheme();
   const router = useRouter();
+  const viewerId = useAuthStore((state) => state.profile?.id ?? null);
   const { point } = useLocationTracking();
   const [query, setQuery] = useState('');
   const [statuses, setStatuses] = useState<string[]>([]);
@@ -51,7 +53,11 @@ export default function HistoryScreen() {
     [query, statuses],
   );
 
-  const { reports, loading, error, refresh } = useReportFilters(filter, point);
+  const { reports: allReports, loading, error, refresh } = useReportFilters(filter, point);
+  const reports = useMemo(
+    () => (viewerId ? allReports.filter((r) => r.authorId === viewerId) : []),
+    [allReports, viewerId],
+  );
 
   useEffect(() => {
     readDraft().then((draft) => setDraftCount(draft ? 1 : 0));

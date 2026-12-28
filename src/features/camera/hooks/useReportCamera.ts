@@ -5,7 +5,7 @@ import { type CameraView, useCameraPermissions } from 'expo-camera';
 import { runCapture, type CaptureOutcome } from '@/features/camera/services/captureFlow';
 import { getFreshFix } from '@/features/location/services/locationService';
 import { useCameraStore } from '@/stores/cameraStore';
-import { storeCapturedPhoto } from '@/storage/photoStorage';
+import { deleteStoredPhoto, storeCapturedPhoto } from '@/storage/photoStorage';
 
 /**
  * The only way a CaptureSession comes into existence. Both the photo and the
@@ -41,6 +41,7 @@ export function useReportCamera() {
     const outcome = await runCapture({
       takePicture: () => camera.takePictureAsync({ quality: 0.72, skipProcessing: false }),
       storePhoto: storeCapturedPhoto,
+      deletePhoto: deleteStoredPhoto,
       getFix: () => {
         store.getState().setStatus('getting_location');
         return getFreshFix();
