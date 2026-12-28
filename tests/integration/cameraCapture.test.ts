@@ -128,4 +128,32 @@ describe('runCapture — the only capture path (FR-04…FR-08)', () => {
 
     expect(outcome).toEqual({ ok: false, error: { code, message } });
   });
+
+  it('deletes the stored photo when capture fails after saving (oversized or GPS failure)', async () => {
+    const deletePhoto = jest.fn(async () => {});
+    const oversized = await runCapture(
+      request({
+        storePhoto: async () => ({
+          path: 'file:///lapora-evidence/big.jpg',
+          bytes: 9 * 1024 * 1024,
+          width: 1080,
+          height: 1440,
+          mimeType: 'image/jpeg',
+        }),
+        deletePhoto,
+      }),
+    );
+    expect(oversized.ok).toBe(false);
+    expect(deletePhoto).toHaveBeenCalledWith('file:///lapora-evidence/big.jpg');
+
+    deletePhoto.mockClear();
+    const gpsFail = await runCapture(
+      request({
+        deletePhoto,
+        getFix: async () => ({ ok: false, error: { code: 'timeout', message: 'Timeout' } }),
+      }),
+    );
+    expect(gpsFail.ok).toBe(false);
+    expect(deletePhoto).toHaveBeenCalledWith('file:///lapora-evidence/photo.jpg');
+  });
 });

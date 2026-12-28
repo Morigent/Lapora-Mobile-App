@@ -131,6 +131,19 @@ describe('reportStore submission', () => {
     expect(useReportStore.getState()).toMatchObject({ phase: 'failed', error, draft: DRAFT, report: null });
   });
 
+  it('auto-saves a draft when submission fails and no draft existed yet', async () => {
+    const error = { code: 'offline' as const, message: 'Tidak ada koneksi.', attempts: 3 };
+    mockedSubmit.mockResolvedValue({ ok: false, error });
+
+    await useReportStore.getState().submit(INPUT);
+
+    expect(mockedSaveDraft).toHaveBeenCalledTimes(1);
+    expect(useReportStore.getState().draft).toMatchObject({
+      categoryId: INPUT.categoryId,
+      description: INPUT.description,
+    });
+  });
+
   it('stamps the failed attempt with a wall-clock time the screen can show', async () => {
     mockedSubmit.mockResolvedValue({ ok: false, error: { code: 'upload', message: 'Gagal.', attempts: 3 } });
 

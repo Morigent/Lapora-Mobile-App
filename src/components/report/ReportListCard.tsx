@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AppCard } from '@/components/common/AppCard';
@@ -9,7 +10,7 @@ import { type Report } from '@/types/report';
 import { formatRelative } from '@/utils/date';
 import { formatDistance } from '@/utils/geo';
 
-export function ReportListCard({
+export const ReportListCard = memo(function ReportListCard({
   report,
   distanceM,
   onPress,
@@ -38,7 +39,7 @@ export function ReportListCard({
       </View>
     </AppCard>
   );
-}
+});
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: space.md, alignItems: 'center' },

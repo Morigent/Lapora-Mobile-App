@@ -13,6 +13,7 @@ const MIN_PHOTO_SIDE = 240;
 export type CaptureRequest = {
   takePicture: () => Promise<{ uri: string; width: number; height: number } | null>;
   storePhoto: (uri: string, width: number, height: number) => Promise<StoredPhoto>;
+  deletePhoto?: (path: string) => Promise<void>;
   /** Called after the photo is safe on disk; returns the GPS fix taken for this shutter. */
   getFix: () => Promise<LocationResult>;
   newId: () => string;
@@ -47,6 +48,7 @@ export async function runCapture(request: CaptureRequest): Promise<CaptureOutcom
 
   const stored = await request.storePhoto(photo.uri, photo.width, photo.height);
   if (stored.bytes > PHOTO_MAX_BYTES) {
+    await request.deletePhoto?.(stored.path);
     return {
       ok: false,
       error: { code: 'too_large', message: 'Foto di atas 8 MB. Ambil ulang dengan jarak lebih dekat.' },
@@ -55,6 +57,7 @@ export async function runCapture(request: CaptureRequest): Promise<CaptureOutcom
 
   const fix = await request.getFix();
   if (!fix.ok) {
+    await request.deletePhoto?.(stored.path);
     return { ok: false, error: { code: fix.error.code, message: fix.error.message } };
   }
 

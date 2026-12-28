@@ -8,6 +8,7 @@ export type LocationFix = {
   accuracyM: number | null;
   measuredAt: string;
   ageMs: number;
+  mocked?: boolean;
 };
 
 export type LocationFailure =
@@ -24,11 +25,12 @@ function toFix(position: Location.LocationObject, now: number): LocationFix {
     accuracyM: Number.isFinite(position.coords.accuracy) ? position.coords.accuracy : null,
     measuredAt,
     ageMs: Math.abs(now - new Date(measuredAt).getTime()),
+    mocked: Boolean(position.mocked),
   };
 }
 
 function isUsable(fix: LocationFix): boolean {
-  return fix.ageMs <= LOCATION_FRESHNESS_MS && (fix.accuracyM ?? Infinity) <= ACCURACY_HARD_LIMIT_M;
+  return !fix.mocked && fix.ageMs <= LOCATION_FRESHNESS_MS && (fix.accuracyM ?? Infinity) <= ACCURACY_HARD_LIMIT_M;
 }
 
 export async function requestLocationPermission(): Promise<LocationFailure | null> {
@@ -84,7 +86,7 @@ export async function getFreshFix(timeoutMs = LOCATION_TIMEOUT_MS): Promise<Loca
     await promise;
   }
 
-  if (best) return { ok: true, fix: toFix(best, Date.now()) };
+  if (best && !best.mocked) return { ok: true, fix: toFix(best, Date.now()) };
   return {
     ok: false,
     error: {
